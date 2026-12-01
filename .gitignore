@@ -1,0 +1,7 @@
+node_modules
+dist
+*.log
+
+# Video da manobra: 57 MB e mostra tripulantes. Fica fora do repositorio.
+# Para incluir, apague a linha abaixo.
+*.mp4

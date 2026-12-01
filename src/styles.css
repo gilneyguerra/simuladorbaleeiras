@@ -1,0 +1,78 @@
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; background: #0d1820; color: #eef3f6; overflow: hidden; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+.view { position: relative; flex: 1; min-height: 0; touch-action: none; cursor: grab; }
+.view:active { cursor: grabbing; }
+
+.overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(8, 18, 26, 0.72); padding: 16px; overflow: auto; z-index: 5; }
+.overlay.soft { background: rgba(8, 18, 26, 0.45); }
+.card { width: min(620px, 100%); background: #10212d; border: 1px solid #27465a; border-radius: 14px; padding: 26px 28px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45); }
+.card.wide { width: min(980px, 100%); max-height: 92vh; overflow: auto; }
+.kicker { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #f2a25c; margin-bottom: 6px; }
+h1 { margin: 0 0 10px; font-size: 28px; line-height: 1.15; }
+.card p { margin: 0 0 16px; color: #c3d2db; line-height: 1.5; }
+.mode { display: block; width: 100%; text-align: left; background: #173246; border: 1px solid #2f5873; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; transition: background 0.15s, border-color 0.15s; }
+.mode:hover { background: #1d4059; border-color: #f2853b; }
+.mode b { display: block; font-size: 17px; margin-bottom: 3px; }
+.mode span { color: #b5c7d2; font-size: 14px; line-height: 1.4; }
+.link { background: none; border: 0; color: #8ec9ee; padding: 6px 0; text-decoration: underline; }
+.fine { font-size: 12.5px !important; color: #8fa5b3 !important; margin-top: 12px !important; margin-bottom: 0 !important; }
+
+.top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; gap: 10px; pointer-events: none; z-index: 2; }
+.pill { pointer-events: auto; background: rgba(13, 30, 42, 0.86); border: 1px solid #27465a; border-radius: 10px; padding: 8px 14px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: #b9cad5; }
+.pill b { color: #fff; }
+.pill.right { flex-direction: row; align-items: center; gap: 14px; }
+.mini { background: #1a394e; border: 1px solid #2f5873; border-radius: 7px; padding: 4px 10px; font-size: 12.5px; }
+.bar { position: absolute; top: 0; left: 0; right: 0; height: 4px; background: rgba(255, 255, 255, 0.12); z-index: 3; }
+.bar i { display: block; height: 100%; background: #f2853b; transition: width 0.4s; }
+
+.gauge { position: absolute; top: 78px; right: 12px; width: 190px; background: rgba(13, 30, 42, 0.86); border: 1px solid #27465a; border-radius: 10px; padding: 6px 12px; z-index: 2; }
+.gauge div { display: flex; justify-content: space-between; align-items: baseline; padding: 5px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.07); font-size: 12px; color: #9fb4c1; }
+.gauge div:last-child { border-bottom: 0; }
+.gauge b { font-size: 14px; color: #fff; font-variant-numeric: tabular-nums; }
+.gauge b.open { color: #ffb14a; }
+
+.dock { background: #0d1e2a; border-top: 1px solid #27465a; padding: 12px; }
+.panel { margin: 0 auto; width: min(980px, 100%); }
+.panel h2 { margin: 0 0 10px; font-size: 17px; line-height: 1.35; font-weight: 600; }
+.opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.opt { text-align: left; background: #173246; border: 1px solid #2f5873; border-radius: 9px; padding: 10px 12px; font-size: 14.5px; line-height: 1.35; transition: background 0.12s, border-color 0.12s; }
+.opt:hover:not(:disabled) { background: #1f4660; border-color: #8ec9ee; }
+.opt:disabled { cursor: default; opacity: 0.75; }
+.opt.bad { background: #4a1f1f; border-color: #b84a42; opacity: 0.8; text-decoration: line-through; }
+.opt.good { background: #174a34; border-color: #3fb37f; opacity: 1; }
+.msg { margin-top: 10px; padding: 9px 12px; border-radius: 8px; font-size: 14px; line-height: 1.4; }
+.msg.bad { background: rgba(184, 74, 66, 0.22); border: 1px solid #b84a42; }
+.msg.good { background: rgba(63, 179, 127, 0.16); border: 1px solid #3fb37f; }
+.foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; min-height: 34px; }
+.src { font-size: 12px; color: #8fa5b3; }
+.go { background: #f2853b; color: #1a1108; border: 0; border-radius: 8px; padding: 9px 20px; font-weight: 700; }
+.go:hover { background: #ff9a55; }
+.go.ghost { background: transparent; color: #eef3f6; border: 1px solid #3c6a87; font-weight: 600; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+.pulls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pull { background: #1a394e; border: 2px solid #3c6a87; border-radius: 12px; padding: 16px 10px; font-size: 18px; font-weight: 700; letter-spacing: 0.03em; user-select: none; touch-action: none; }
+.pull small { display: block; font-size: 12px; font-weight: 400; color: #a9bfcc; margin-top: 4px; letter-spacing: 0; }
+.pull.on { background: #2b6a4a; border-color: #58d39c; }
+.pull.strong { border-color: #b8742f; }
+.pull.strong.on { background: #8a4d14; border-color: #ffb14a; }
+.hint { position: absolute; left: 12px; top: 78px; font-size: 12px; color: rgba(255, 255, 255, 0.75); background: rgba(13, 30, 42, 0.6); padding: 4px 9px; border-radius: 6px; z-index: 1; pointer-events: none; }
+
+.res { display: flex; gap: 12px; margin: 14px 0 16px; }
+.res div { flex: 1; background: #173246; border-radius: 10px; padding: 12px; text-align: center; }
+.res b { display: block; font-size: 26px; }
+.res span { font-size: 12.5px; color: #a9bfcc; }
+
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-bottom: 14px; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #23404f; vertical-align: top; }
+th { color: #8fa5b3; font-weight: 600; }
+td em { display: inline-block; margin-left: 6px; font-style: normal; font-size: 10.5px; font-weight: 700; background: #6b4a12; color: #ffd591; border-radius: 4px; padding: 1px 5px; }
+
+@media (max-width: 720px) {
+  .opts { grid-template-columns: 1fr; }
+  .gauge { width: 160px; }
+  .pill.right span { display: none; }
+}
