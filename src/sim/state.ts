@@ -28,7 +28,16 @@ export const M = {
   pullK: 0,        // suavizado, para maos e alavanca
   gesture: 'idle' as Gesture, gestureT0: 0, time: 0,
   crew: false,     // ocupantes a bordo
+  walkPhase: 0, walkAmp: 0, bob: 0,   // passada do executante (andar com WASD)
+  blocked: false,  // tecla de andar apertada, mas sem conseguir sair do lugar
+  px: 0, py: 0, pz: 0,   // posicao do executante no andar livre (py = altura do piso)
+  grip: null as Grip | null,   // pega: ponto do equipamento que a mao direita segura
+  crouch: 0,       // quanto o executante se abaixa para alcancar uma peca baixa (m)
 }
+/** Pega com uma mao: p = ponto (referencial do simulador) onde a palma abraca a peca; roll 0 = palma para baixo
+ *  (barra horizontal, volante, punho de bola), 1 = polegar para cima (haste vertical); tip = aperta com o indicador. */
+export interface Grip { p: () => [number, number, number]; roll?: number; tip?: boolean; curl?: number }
+export function setGrip(g: Grip | null) { M.grip = g }
 export type Gesture = 'idle' | 'point' | 'reach' | 'pump' | 'both' | 'pull' | 'handle'
 
 // Ligacao com a interface
@@ -48,11 +57,11 @@ function goal() { if (!R.fired) { R.fired = true; R.onGoal() } }
 export function resetSim(mode: 1 | 2) {
   Object.assign(S, base); Object.assign(T, base)
   if (mode === 2) { S.fpd = T.fpd = 0; S.pend = T.pend = 0 }
-  Object.assign(M, { swing: 0, drop: 0, speed: 0, afloat: false, engine: false, pump: 0, pull: 0, pullK: 0, gesture: 'idle', crew: false })
+  Object.assign(M, { swing: 0, drop: 0, speed: 0, afloat: false, engine: false, pump: 0, pull: 0, pullK: 0, gesture: 'idle', crew: false, grip: null })
   R.look.yaw = 0; R.look.pitch = 0; R.snap = true
 }
 
-export function setGesture(g: Gesture) { M.gesture = g; M.gestureT0 = M.time }
+export function setGesture(g: Gesture) { M.gesture = g; M.gestureT0 = M.time; M.grip = null }
 
 const ease = (x: number) => x * x * (3 - 2 * x)
 

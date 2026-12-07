@@ -3,19 +3,24 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { BOAT, DAVIT, WATER_Y } from '../sim/dims'
 import { S, M, pose } from '../sim/state'
-import { Box, Cyl, Rope } from './util'
+import { Box, Cyl, Rope, RailSeg, Static } from './util'
+import { Lifeboat } from './Lifeboat'
+import { Route } from './Route'
+import { B4_X, BEAM, BOW_LEN, DECK_A, DECK_B, PASS, RISE, XC, XFB, XS, ZR_IN } from '../sim/nav'
+import { Bow } from './Bow'
+import { Ladder, RaftRack } from './Route'
 
 const WHITE = '#e7e2d4', YEL = '#f2c20a', DECK = '#b8b1a2'
 const TX = DAVIT.towerX, FZ = DAVIT.foundationZ
 
 function Sea() {
   const ref = useRef<THREE.Mesh>(null!)
-  const geo = useMemo(() => { const g = new THREE.PlaneGeometry(900, 900, 90, 90); g.rotateX(-Math.PI / 2); return g }, [])
+  const geo = useMemo(() => { const g = new THREE.PlaneGeometry(900, 900, 56, 56); g.rotateX(-Math.PI / 2); return g }, [])
   const base = useMemo(() => Float32Array.from(geo.attributes.position.array as Float32Array), [geo])
   const acc = useRef(0)
   useFrame((_, dt) => {
     acc.current += dt
-    if (acc.current < 0.05) return
+    if (acc.current < 0.066) return
     acc.current = 0
     const a = geo.attributes.position.array as Float32Array, t = M.time
     for (let i = 0; i < a.length; i += 3) {
@@ -33,25 +38,19 @@ function Sea() {
 }
 
 function Rail({ x0, x1 }: { x0: number; x1: number }) {
-  const n = Math.round((x1 - x0) / 1.5), posts = []
-  for (let i = 0; i <= n; i++) posts.push(x0 + ((x1 - x0) * i) / n)
-  return (
-    <group>
-      {posts.map(x => <Cyl key={x} r={0.03} h={1.1} p={[x, 0.55, -0.2]} c={YEL} seg={8} />)}
-      {[1.1, 0.6].map(y => <Cyl key={y} r={0.028} h={x1 - x0} p={[(x0 + x1) / 2, y, -0.2]} rot={[0, 0, Math.PI / 2]} c={YEL} seg={8} />)}
-    </group>
-  )
+  return <RailSeg a={[x0, -0.2]} b={[x1, -0.2]} y={0} />
 }
 
-function Tower({ sx }: { sx: number }) {
+function Tower({ sx, fixed }: { sx: number; fixed?: boolean }) {
   const arm = useRef<THREE.Group>(null!)
   const pin = useRef<THREE.Group>(null!)
   const lash = useRef<THREE.Group>(null!)
   useFrame(() => {
-    arm.current.rotation.x = pose().ang
-    pin.current.position.z = -4.12 - (1 - S.pin) * 0.5
-    pin.current.visible = S.pin > 0.02
-    const l = sx > 0 ? S.lashF : S.lashA
+    // estacao fixa (baleeira n. 4): sempre estivada, com peias e sem a trava de manutencao
+    arm.current.rotation.x = fixed ? (DAVIT.angStowed * Math.PI) / 180 : pose().ang
+    pin.current.position.z = -4.12 - (1 - (fixed ? 0 : S.pin)) * 0.5
+    pin.current.visible = !fixed && S.pin > 0.02
+    const l = fixed ? 1 : sx > 0 ? S.lashF : S.lashA
     lash.current.rotation.x = (1 - l) * -1.75
   })
   const keelY = DAVIT.pivotY + DAVIT.armLen * Math.cos((DAVIT.angStowed * Math.PI) / 180) - DAVIT.fall0 - BOAT.hookY
@@ -94,11 +93,12 @@ function Tower({ sx }: { sx: number }) {
   )
 }
 
-function Winch() {
+function Winch({ fixed }: { fixed?: boolean }) {
   const lever = useRef<THREE.Group>(null!)
   const pump = useRef<THREE.Group>(null!)
   const drum = useRef<THREE.Mesh>(null!)
   useFrame(() => {
+    if (fixed) { lever.current.rotation.x = -0.15; return }
     lever.current.rotation.x = -0.15 - M.pullK * 0.55
     pump.current.rotation.x = M.gesture === 'pump' ? 0.5 * Math.sin((M.time - M.gestureT0) * 7) : 0
     drum.current.rotation.x = M.drop * 4.3
@@ -132,21 +132,95 @@ function Winch() {
   )
 }
 
+/** Plataforma de embarque e sua escada (fotos do tour, 07/12/2026): escada com as duas longarinas laterais,
+ *  degraus verdes de borda clara, corrimao com travessa e montantes dos dois lados; plataforma sobre quatro pes,
+ *  com rodape e guarda-corpo em todo o contorno, menos na chegada da escada e no lado da escotilha da baleeira. */
 function Platform() {
+  const X0 = -3.45, X1 = -0.5, H = 3.1, Z0 = -5.13, Z1 = -4.27, run = X1 - X0, len = Math.hypot(run, H), ang = Math.atan2(H, run), N = 13
   const steps = []
-  for (let i = 0; i < 12; i++) steps.push(<Box key={i} s={[0.26, 0.04, 0.85]} p={[-3.25 + i * 0.24, 0.26 + i * 0.25, -4.7]} c="#3f6f57" />)
+  for (let i = 1; i < N; i++) { const x = X0 + (run * i) / N, y = (H * i) / N
+    steps.push(<Box key={i} s={[0.27, 0.04, Z1 - Z0 - 0.06]} p={[x, y, (Z0 + Z1) / 2]} c="#3f6f57" />)
+    steps.push(<Box key={`b${i}`} s={[0.04, 0.042, Z1 - Z0 - 0.06]} p={[x - 0.13, y, (Z0 + Z1) / 2]} c="#e9e7df" />) }
   return (
     <group>
+      {/* plataforma: chapa, piso verde, travessas de baixo e quatro pes com sapatas */}
       <Box s={[2.5, 0.08, 2.2]} p={[0.75, 3.1, -4.1]} c={YEL} />
       <Box s={[2.3, 0.02, 2.0]} p={[0.75, 3.15, -4.1]} c="#3f6f57" />
-      {[[-0.4, -5.1], [1.9, -5.1], [-0.4, -3.1], [1.9, -3.1]].map(([x, z]) => <Cyl key={`${x}${z}`} r={0.06} h={3.1} p={[x, 1.55, z]} c={YEL} seg={8} />)}
+      {[[-0.4, -5.1], [1.9, -5.1], [-0.4, -3.1], [1.9, -3.1]].map(([x, z]) => <group key={`${x}${z}`}><Cyl r={0.06} h={3.06} p={[x, 1.53, z]} c={YEL} seg={8} /><Box s={[0.22, 0.03, 0.22]} p={[x, 0.015, z]} c="#8b8f93" /></group>)}
+      {[-5.1, -3.1].map(z => <Box key={z} s={[2.3, 0.1, 0.06]} p={[0.75, 2.98, z]} c={YEL} />)}
+      {[-0.4, 1.9].map(x => <Box key={x} s={[0.06, 0.1, 2.0]} p={[x, 2.98, -4.1]} c={YEL} />)}
+      {[-0.4, 1.9].map(x => <Box key={`d${x}`} s={[0.05, 0.05, 2.6]} p={[x, 1.9, -4.1]} r={[0.75, 0, 0]} c={YEL} />)}
+      {/* guarda-corpo da plataforma: lado de dentro, fundo e trecho ao lado da chegada da escada; rodape */}
+      <RailSeg a={[-0.45, -5.15]} b={[1.95, -5.15]} y={3.14} />
+      <RailSeg a={[1.95, -5.15]} b={[1.95, -3.05]} y={3.14} />
+      <RailSeg a={[-0.45, -4.2]} b={[-0.45, -3.05]} y={3.14} />
+      <Box s={[2.4, 0.1, 0.02]} p={[0.75, 3.19, -5.17]} c={YEL} /><Box s={[0.02, 0.1, 2.1]} p={[1.97, 3.19, -4.1]} c={YEL} />
+      {/* escada: longarinas, degraus, corrimao, travessa e montantes dos dois lados */}
       {steps}
-      <Box s={[3.1, 0.06, 0.06]} p={[-1.9, 1.55, -5.13]} r={[0, 0, 0.805]} c={YEL} />
-      <Box s={[3.1, 0.06, 0.06]} p={[-1.9, 1.55, -4.27]} r={[0, 0, 0.805]} c={YEL} />
-      <Box s={[3.1, 0.05, 0.05]} p={[-1.9, 2.6, -5.13]} r={[0, 0, 0.805]} c={YEL} />
-      {[-0.45, 1.95].map(x => <Cyl key={x} r={0.03} h={1.1} p={[x, 3.7, -5.15]} c={YEL} seg={8} />)}
-      <Cyl r={0.03} h={2.4} p={[0.75, 4.25, -5.15]} rot={[0, 0, Math.PI / 2]} c={YEL} seg={8} />
-      <Cyl r={0.03} h={2.4} p={[0.75, 3.7, -5.15]} rot={[0, 0, Math.PI / 2]} c={YEL} seg={8} />
+      <Box s={[0.3, 0.04, Z1 - Z0 - 0.06]} p={[X0 + 0.02, 0.03, (Z0 + Z1) / 2]} c={YEL} />
+      {[Z0, Z1].map(z => (
+        <group key={z}>
+          <Box s={[len + 0.1, 0.2, 0.05]} p={[(X0 + X1) / 2, H / 2 - 0.05, z]} r={[0, 0, ang]} c={YEL} />
+          <Box s={[len, 0.05, 0.05]} p={[(X0 + X1) / 2, H / 2 + 0.98, z]} r={[0, 0, ang]} c={YEL} />
+          <Box s={[len, 0.035, 0.035]} p={[(X0 + X1) / 2, H / 2 + 0.52, z]} r={[0, 0, ang]} c={YEL} />
+          {[0.03, 0.34, 0.66, 0.97].map(t => <Cyl key={t} r={0.024} h={1.02} p={[X0 + run * t, H * t + 0.48, z]} c={YEL} seg={8} />)}
+          <Box s={[0.14, 0.03, 0.14]} p={[X0 + 0.06, 0.015, z]} c="#8b8f93" />
+        </group>
+      ))}
+    </group>
+  )
+}
+
+/** Estacao de baleeira estivada, sem manobra (n. 4 a bombordo; n. 1 e n. 3 a boreste). */
+function FixedStation({ x, name, sb }: { x: number; name: string; sb?: boolean }) {
+  const keelStowed = DAVIT.pivotY + DAVIT.armLen * Math.cos((DAVIT.angStowed * Math.PI) / 180) - DAVIT.fall0 - BOAT.hookY
+  const zStowed = FZ + DAVIT.armLen * Math.sin((DAVIT.angStowed * Math.PI) / 180)
+  return (
+    <group>
+      <group position={[x, 0, 0]}>
+        <Tower sx={1} fixed /><Tower sx={-1} fixed />
+        <Winch fixed />
+        <Platform />
+        {[1, -1].map(sg => <Cyl key={sg} r={0.019} h={DAVIT.fall0 - 0.12} p={[sg * TX, keelStowed + BOAT.hookY + 0.12 + (DAVIT.fall0 - 0.12) / 2, zStowed]} c="#2b2f33" seg={6} />)}
+        <Box s={[13.2, 0.12, 0.1]} p={[0, 0.08, -0.15]} c={YEL} />
+      </group>
+      <Lifeboat fixed={{ x, y: keelStowed, z: zStowed, name, sb }} />
+    </group>
+  )
+}
+
+/** Um bordo do casario, de re para vante: conves das baleeiras (Deck C) e, por baixo, o corredor do Deck B
+ *  ate a porta estanque da antepara de vante. Desenhado para bombordo; boreste e o espelho. */
+function Side({ sb }: { sb?: boolean }) {
+  const B = DECK_B, H = -B - 0.2
+  return (
+    <group>
+      {/* casco sob o Deck B e chapa do Deck C */}
+      <Box s={[XFB - XC, 24 + B, 7.7]} p={[(XFB + XC) / 2, (-24 + B) / 2, -3.85]} c="#d5d7d8" rough={0.85} />
+      <Box s={[XFB - XS, 0.2, 7.7]} p={[(XFB + XS) / 2, -0.1, -3.85]} c={DECK} rough={0.95} />
+      <Box s={[XFB - XC, 0.01, 7.7]} p={[(XFB + XC) / 2, B + 0.005, -3.85]} c="#c9c7c0" rough={0.9} />
+      <Rail x0={6.6} x1={XFB} />
+      <RailSeg a={[XFB, -0.2]} b={[XFB, -7.6]} y={0} />
+      {/* compartimento por fora do corredor estreito, com venezianas e porta estanque (vistos nas gravacoes) */}
+      <Box s={[PASS.xWide - XC, H, -PASS.zCasing]} p={[(PASS.xWide + XC) / 2, B + H / 2, PASS.zCasing / 2]} c="#e9e7e1" />
+      <Box s={[3.2, 1.5, 0.05]} p={[-11.2, B + 1.55, PASS.zCasing - 0.03]} c="#6d6a5f" />
+      <Box s={[0.8, 1.7, 0.05]} p={[-14.6, B + 0.95, PASS.zCasing - 0.03]} c="#dad8d0" /><Cyl r={0.14} h={0.03} p={[-14.6, B + 1.1, PASS.zCasing - 0.07]} rot={[Math.PI / 2, 0, 0]} c="#2e7d4f" seg={14} />
+      {/* costado aberto no trecho largo: colunas e guarda-corpo */}
+      {/* colunas fora do caminho da escada quebra-peito (x = -1) e das rampas das balsas (correcao de Gilney, 07/12/2026) */}
+      {[PASS.xWide, -4.8, -2.2, 0.2, 2.4, 6].map(x => <Box key={x} s={[0.3, H, 0.3]} p={[x, B + H / 2, -0.15]} c="#ecebe6" />)}
+      {/* guarda-corpo aberto na frente dos bercos das balsas e da escada quebra-peito */}
+      {[[PASS.xWide, -4.2], [-2.4, -1.55], [-0.45, 0.4], [2.2, XFB]].map(([a, b]) => <RailSeg key={a} a={[a, -0.2]} b={[b, -0.2]} y={B} />)}
+      <RaftRack x={-3.3} sb={sb} /><RaftRack x={1.3} sb={sb} />
+      <Ladder sb={sb} />
+      {/* antepara de vante com a porta estanque aberta */}
+      <Box s={[0.14, H, 7.7 + PASS.doorZ0]} p={[XFB, B + H / 2, (-7.7 + PASS.doorZ0) / 2]} c="#ecebe6" />
+      <Box s={[0.14, H, -PASS.doorZ1]} p={[XFB, B + H / 2, PASS.doorZ1 / 2]} c="#ecebe6" />
+      <Box s={[0.14, H - 2.0, PASS.doorZ1 - PASS.doorZ0]} p={[XFB, B + 2.0 + (H - 2.0) / 2, (PASS.doorZ0 + PASS.doorZ1) / 2]} c="#ecebe6" />
+      <Box s={[0.16, 0.12, PASS.doorZ1 - PASS.doorZ0]} p={[XFB, B + 0.06, (PASS.doorZ0 + PASS.doorZ1) / 2]} c="#e8c21a" />
+      <group position={[XFB + 0.08, B, PASS.doorZ1]} rotation={[0, 1.9, 0]}>
+        <Box s={[0.06, 1.9, PASS.doorZ1 - PASS.doorZ0]} p={[0, 1.02, -(PASS.doorZ1 - PASS.doorZ0) / 2]} c="#f1f0ea" />
+        <mesh position={[0.05, 1.1, -(PASS.doorZ1 - PASS.doorZ0) / 2]} rotation={[0, Math.PI / 2, 0]}><torusGeometry args={[0.13, 0.02, 8, 18]} /><meshStandardMaterial color="#2e7d4f" /></mesh>
+      </group>
     </group>
   )
 }
@@ -154,16 +228,32 @@ function Platform() {
 export function Station() {
   const keelStowed = DAVIT.pivotY + DAVIT.armLen * Math.cos((DAVIT.angStowed * Math.PI) / 180) - DAVIT.fall0 - BOAT.hookY
   const zStowed = FZ + DAVIT.armLen * Math.sin((DAVIT.angStowed * Math.PI) / 180)
+  const CL = -BEAM / 2
   return (
     <group>
       <Sea />
-      {/* costado e conves das baleeiras: DECK (29700), FD p. 18 */}
-      <Box s={[160, 24, 46]} p={[0, -12, -23]} c="#d5d7d8" rough={0.85} />
-      <Box s={[160, 0.04, 9]} p={[0, 0.02, -4.5]} c={DECK} rough={0.95} />
-      <Box s={[160, 1.4, 0.05]} p={[0, WATER_Y + 0.5, 0.03]} c="#7a2a20" />
-      <Box s={[160, 8, 1]} p={[0, 4, -8.2]} c="#eceae4" />
-      <Rail x0={-40} x1={-6.6} /><Rail x0={6.6} x1={40} />
+      <Static>
+      {/* casario (antepara de bombordo em z = -7,7; face de re em x = XC; antepara de vante em x = XFB) */}
+      <Box s={[XFB - XC, 34, BEAM - 15.4]} p={[(XFB + XC) / 2, -7, CL]} c="#eceae4" />
+      {/* a re do casario: conves abaixo do Deck A; faixa do costado e blocos das quinas sobem ate o Deck A */}
+      <Box s={[80 + XC, 24 + DECK_A - RISE, BEAM]} p={[(XC - 80) / 2, (-24 + DECK_A - RISE) / 2, CL]} c="#c9cbc9" rough={0.9} />
+      <Box s={[80 + XS, 24 + DECK_A, -ZR_IN]} p={[(XS - 80) / 2, (-24 + DECK_A) / 2, ZR_IN / 2]} c="#d5d7d8" rough={0.85} />
+      {[0, 1].map(k => <Box key={k} s={[XC - XS, 24 + DECK_A, 7.7]} p={[(XC + XS) / 2, (-24 + DECK_A) / 2, k ? -BEAM + 3.85 : -3.85]} c="#d5d7d8" rough={0.85} />)}
+      <Box s={[XFB + BOW_LEN + 80, 1.4, 0.05]} p={[(XFB + BOW_LEN - 80) / 2 - 20, WATER_Y + 0.5, 0.03]} c="#7a2a20" />
+      {/* bombordo: baleeira n. 4 estivada e corredor do Deck B com as balsas */}
+      <Side />
       <Box s={[13.2, 0.12, 0.1]} p={[0, 0.08, -0.15]} c={YEL} />
+      <FixedStation x={B4_X} name="NO.4  LAGUNA STAR" />
+      {/* boreste: espelho de bombordo, com as baleeiras n. 1 (a vante) e n. 3 (a re) estivadas */}
+      <group position={[0, 0, -BEAM]} scale={[1, 1, -1]}>
+        <Side sb />
+        <FixedStation x={0} name="NO.1  LAGUNA STAR" sb />
+        <FixedStation x={B4_X} name="NO.3  LAGUNA STAR" sb />
+      </group>
+      <Route />
+      <Bow />
+      </Static>
+
       {/* caixa da botoeira e tomada do cabo de energia, na antepara */}
       <Box s={[0.5, 0.7, 0.2]} p={[-8.2, 1.5, -7.6]} c="#f3f1ea" />
       <Box s={[0.3, 0.3, 0.22]} p={[-6.2, 1.0, -4.3]} c="#f3f1ea" />
@@ -197,7 +287,7 @@ export function Station() {
         a={v => v.set(-6.2, 1.0, -4.2)} b={v => v.set(-4.5, keelStowed + 1.25, zStowed - 1.2)} />
       {/* boca, amarrada bem a vante (FD p. 111) */}
       <Rope r={0.02} color="#cfc7b2" show={() => S.painter > 0.5}
-        a={v => v.set(16, 0.9, -0.2)} b={v => { const p = pose(); v.set(5.25 + p.x, p.keelY + 1.9, p.z) }} />
+        a={v => v.set(13, DECK_B + 1.15, -1.55)} b={v => { const p = pose(); v.set(5.25 + p.x, p.keelY + 1.9, p.z) }} />
     </group>
   )
 }

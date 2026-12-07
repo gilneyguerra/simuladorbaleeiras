@@ -1,7 +1,12 @@
-import { useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { M } from '../sim/state'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { A } from '../sim/anchor'
+import { T as TW } from '../sim/tow'
+import { L as LD } from '../sim/ladder'
+import { B as RB } from '../sim/raft'
+import { M, R, pose, type Grip } from '../sim/state'
 
 interface HP { p: [number, number, number]; r: [number, number, number]; curl: number; index?: boolean }
 const IDLE = (s: number): HP => ({ p: [s * 0.25, -0.25, -0.5], r: [0.35, s * -0.2, 0], curl: 0.3 })
@@ -29,42 +34,159 @@ function target(s: number, t: number): HP {
   }
 }
 
-const GLOVE = '#4a5040', PAD = '#b9c832'
+// Luva de seguranca de impacto: tecido cinza-oliva, protecoes de borracha amarelo-limao no dorso e nos dedos,
+// palma de couro sintetico escuro e punho de neoprene. Formas arredondadas (capsulas e caixas boleadas).
+const mat = (color: string, roughness: number, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness })
+const FAB = mat('#4b5142', 0.92), SEAM = mat('#373c31', 0.95), PADM = mat('#bccb33', 0.55), GRIP = mat('#2a2d28', 0.8)
+const CUFF = mat('#17191b', 0.9), SLEEVE = mat('#e2541c', 0.9), FOLD = mat('#c94a18', 0.9), REFL = mat('#d9dcdc', 0.35, 0.3)
+const rbox = (w: number, h: number, d: number, r: number) => new RoundedBoxGeometry(w, h, d, 3, r)
+
+// dedos: indicador, medio, anelar, minimo. x e z da articulacao na palma, abertura, comprimento relativo e raio
+const FINGERS = [
+  { x: -0.0335, z: -0.050, yaw: 0.07, k: 0.95, r: 0.0108 },
+  { x: -0.0112, z: -0.055, yaw: 0.02, k: 1.0, r: 0.0112 },
+  { x: 0.0110, z: -0.052, yaw: -0.04, k: 0.93, r: 0.0106 },
+  { x: 0.0315, z: -0.044, yaw: -0.11, k: 0.76, r: 0.0094 },
+]
+const PH = [0.04, 0.026, 0.022]      // comprimento das falanges do dedo medio
+
+// ---- pega com uma mao: a palma e os dedos abracam a peca, o antebraco vem do ombro ----
+const SH = new THREE.Vector3(0.21, -0.34, 0.12), REACH = 0.84           // ombro direito (espaco da camera) e alcance do braco
+const GC = new THREE.Vector3(0.002, -0.036, -0.042)                 // centro da pega: sob a palma, junto a base dos dedos
+const TIP = new THREE.Vector3(-0.0335, -0.004, -0.135)              // ponta do indicador esticado
+const HANDLE = { f: 'boat' as const, p: [-3.12, 2.82, 0.02] as [number, number, number] }   // punho do cabo de acionamento remoto, dentro da baleeira
+const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), fw = new THREE.Vector3(), rt = new THREE.Vector3(), sh = new THREE.Vector3(), xc = new THREE.Vector3(), yc = new THREE.Vector3(), zc = new THREE.Vector3()
+const qi = new THREE.Quaternion(), qr = new THREE.Quaternion(), mb = new THREE.Matrix4(), ZAX = new THREE.Vector3(0, 0, 1), YAX = new THREE.Vector3(0, 1, 0), eu = new THREE.Euler()
+const gq: Grip = { p: () => [0, 0, 0] }
+/** Pega em uso: a do ponto de manobra ou, nos passos da baleeira, o ponto de interesse do passo. */
+function gripNow(): Grip | null {
+  if (M.grip) return M.grip
+  const g = M.gesture, st = R.step
+  if (!st || (g !== 'reach' && g !== 'both' && g !== 'pump' && g !== 'handle')) return null
+  const poi = st.poi ?? (g === 'handle' && st.cam?.frame === 'boat' ? HANDLE : null)
+  if (!poi) return null
+  const b = poi.f === 'boat' ? pose() : null, t = M.time - M.gestureT0
+  const dy = g === 'pump' ? 0.07 * Math.sin(t * 7) : g === 'handle' ? -M.pullK * 0.2 : 0
+  gq.p = () => [poi.p[0] + (b ? b.x : 0), poi.p[1] + (b ? b.keelY : 0) + dy, poi.p[2] + (b ? b.z : 0)]; gq.roll = g === 'reach' ? 0.35 : 0; gq.curl = 0.85; gq.tip = false
+  return gq
+}
+/** Ombro (espaco da camera), preso ao corpo: acompanha so o giro horizontal da cabeca. */
+function shoulder(camera: THREE.Camera, side: number, out: THREE.Vector3) {
+  camera.getWorldDirection(fw); fw.y = 0; if (fw.lengthSq() < 1e-6) fw.set(0, 0, -1); fw.normalize(); rt.set(-fw.z, 0, fw.x)
+  return out.set(0, SH.y, 0).addScaledVector(rt, side * SH.x).addScaledVector(fw, -SH.z).applyQuaternion(qi.copy(camera.quaternion).invert())
+}
+/** Posicao e giro da mao direita (espaco da camera) para abracar o ponto da pega. */
+function gripPose(camera: THREE.Camera, g: Grip, p: THREE.Vector3, q: THREE.Quaternion) {
+  const w = g.p(); shoulder(camera, 1, sh)
+  v1.set(w[0], w[1], -w[2]).sub(camera.position).applyQuaternion(qi)          // a cena e espelhada em z
+  // ombro no referencial do corpo (so o giro horizontal da cabeca), levado ao espaco da camera
+  v2.subVectors(v1, sh); const L = v2.length(); if (L > REACH) v1.copy(sh).addScaledVector(v2, REACH / L)
+  zc.copy(v2).normalize(); zc.z -= 0.12; zc.normalize().negate()             // os dedos apontam do ombro para a peca
+  yc.set(0, 1, 0).applyQuaternion(qi); yc.addScaledVector(zc, -yc.dot(zc))
+  if (yc.lengthSq() < 1e-4) yc.set(0, 0, -1).addScaledVector(zc, zc.z)
+  yc.normalize(); xc.crossVectors(yc, zc)
+  q.setFromRotationMatrix(mb.makeBasis(xc, yc, zc)).multiply(qr.setFromAxisAngle(ZAX, -(g.roll ?? 0) * Math.PI / 2))
+  p.copy(v1).sub(v2.copy(g.tip ? TIP : GC).applyQuaternion(q))
+}
+
+/** Falange: capsula deitada ao longo de -z, levemente achatada, com a protecao de borracha no dorso. */
+function Phalanx({ len, r, tip }: { len: number; r: number; tip?: boolean }) {
+  const pad = useMemo(() => rbox(r * 1.45, 0.006, len * (tip ? 0.8 : 0.66), 0.0028), [len, r, tip])   // criada uma vez: recriar a cada desenho pesa e vaza memoria
+  return (
+    <group>
+      <mesh position={[0, 0, -len / 2]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.9]} material={FAB}><capsuleGeometry args={[r, len, 5, 12]} /></mesh>
+      <mesh position={[0, r * 0.9 - 0.0012, -len * (tip ? 0.56 : 0.5)]} material={PADM} geometry={pad} />
+      {tip && <mesh position={[0, -r * 0.55, -len * 0.62]} scale={[1, 0.55, 1.25]} material={GRIP}><sphereGeometry args={[r * 0.86, 12, 8]} /></mesh>}
+    </group>
+  )
+}
 
 function Hand({ side }: { side: 1 | -1 }) {
   const g = useRef<THREE.Group>(null!)
-  const fingers = useRef<THREE.Group[]>([])
-  const tips = useRef<THREE.Group[]>([])
+  const { camera } = useThree()
+  const cp = useRef(new THREE.Vector3(side * 0.25, -0.25, -0.5)), cq = useRef(new THREE.Quaternion()), gp = useMemo(() => new THREE.Vector3(), []), gqt = useMemo(() => new THREE.Quaternion(), [])
+  const j1 = useRef<THREE.Group[]>([]), j2 = useRef<THREE.Group[]>([]), j3 = useRef<THREE.Group[]>([])
+  const th1 = useRef<THREE.Group>(null!), th2 = useRef<THREE.Group>(null!)
   const cur = useRef<HP>(IDLE(side))
+  const ua = useRef<THREE.Mesh>(null!), elb = useRef<THREE.Mesh>(null!), sv = useMemo(() => new THREE.Vector3(), []), ev = useMemo(() => new THREE.Vector3(), [])
+  const idx = useRef(0)
+  const geo = useMemo(() => ({ palm: rbox(0.094, 0.034, 0.104, 0.0155), grip: rbox(0.078, 0.01, 0.086, 0.005), rib: rbox(0.0145, 0.008, 0.046, 0.0038), strap: rbox(0.062, 0.008, 0.022, 0.0035), tab: rbox(0.016, 0.009, 0.024, 0.003) }), [])
   useFrame((_, dt) => {
-    const tg = target(side, M.time - M.gestureT0), c = cur.current, a = Math.min(1, dt * 9)
-    for (let i = 0; i < 3; i++) { c.p[i] = mix(c.p[i], tg.p[i], a); c.r[i] = mix(c.r[i], tg.r[i], a) }
-    c.curl = mix(c.curl, tg.curl, a)
-    g.current.position.set(c.p[0], c.p[1], c.p[2]); g.current.rotation.set(c.r[0], c.r[1], c.r[2])
-    fingers.current.forEach((f, i) => { const cu = tg.index && i === 0 ? 0.05 : c.curl; f.rotation.x = -cu * 1.25; tips.current[i].rotation.x = -cu * 1.35 })
+    const grip = gripNow(), c = cur.current, a = Math.min(1, dt * 9)
+    let curl: number, index = false
+    if (grip && side > 0) {
+      gripPose(camera, grip, gp, gqt)
+      const close = 1 - cl(cp.current.distanceTo(gp) / 0.1)           // abre a mao no caminho e fecha ao encostar
+      curl = grip.tip ? 1 : mix(0.12, grip.curl ?? 0.82, close); index = !!grip.tip
+    } else {
+      const tg = grip ? IDLE(side) : target(side, M.time - M.gestureT0)   // com a pega, a outra mao fica em repouso
+      gp.set(tg.p[0], tg.p[1], tg.p[2]); gqt.setFromEuler(eu.set(tg.r[0], tg.r[1], tg.r[2])); curl = tg.curl; index = !!tg.index
+    }
+    cp.current.lerp(gp, a); cq.current.slerp(gqt, a)
+    c.curl = mix(c.curl, curl, Math.min(1, dt * 12))
+    idx.current = mix(idx.current, index ? 1 : 0, a)
+    g.current.position.copy(cp.current); g.current.quaternion.copy(cq.current)
+    // braco: do cotovelo (fim da manga do antebraco) ate o ombro
+    ev.set(0, -0.005, 0.47).applyQuaternion(cq.current).add(cp.current); shoulder(camera, side, sv)
+    elb.current.position.copy(ev); v2.subVectors(sv, ev); const UL = v2.length() || 0.001
+    ua.current.position.copy(ev).addScaledVector(v2, 0.5); ua.current.scale.set(1, UL, 1); ua.current.quaternion.setFromUnitVectors(YAX, v2.divideScalar(UL))
+    for (let i = 0; i < 4; i++) {
+      const cu = i === 0 ? mix(c.curl, 0.04, idx.current) : c.curl * (1 + i * 0.04)     // os dedos de fora fecham um pouco mais
+      j1.current[i].rotation.x = -cu * 1.15; j2.current[i].rotation.x = -cu * 1.4; j3.current[i].rotation.x = -cu * 0.85
+    }
+    th1.current.rotation.set(-c.curl * 0.35, -c.curl * 0.55, 0); th2.current.rotation.x = -c.curl * 0.75
   })
   return (
+    <>
+    <mesh ref={elb} material={SLEEVE}><sphereGeometry args={[0.064, 16, 12]} /></mesh>
+    <mesh ref={ua} material={SLEEVE}><cylinderGeometry args={[0.062, 0.062, 1, 18]} /></mesh>
     <group ref={g} scale={[side, 1, 1]}>
-      {/* manga do macacao com faixa refletiva, punho e luva */}
-      <mesh position={[0, -0.005, 0.27]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.046, 0.06, 0.4, 14]} /><meshStandardMaterial color="#e2541c" roughness={0.9} /></mesh>
-      <mesh position={[0, -0.005, 0.2]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.052, 0.054, 0.05, 14]} /><meshStandardMaterial color="#d9dcdc" roughness={0.35} metalness={0.3} /></mesh>
-      <mesh position={[0, -0.003, 0.085]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.04, 0.045, 0.06, 12]} /><meshStandardMaterial color="#15171a" roughness={0.9} /></mesh>
-      <mesh position={[0, 0, 0]}><boxGeometry args={[0.092, 0.036, 0.11]} /><meshStandardMaterial color={GLOVE} roughness={0.85} /></mesh>
-      <mesh position={[0, 0.02, 0.005]}><boxGeometry args={[0.07, 0.012, 0.075]} /><meshStandardMaterial color={PAD} roughness={0.7} /></mesh>
-      {[0, 1, 2, 3].map(i => (
-        <group key={i} position={[-0.034 + i * 0.0228, 0, -0.055]} ref={el => { if (el) fingers.current[i] = el }}>
-          <mesh position={[0, 0, -0.022]}><boxGeometry args={[0.02, 0.024, 0.046]} /><meshStandardMaterial color={GLOVE} roughness={0.85} /></mesh>
-          <mesh position={[0, 0.014, -0.022]}><boxGeometry args={[0.016, 0.008, 0.034]} /><meshStandardMaterial color={PAD} roughness={0.7} /></mesh>
-          <group position={[0, 0, -0.046]} ref={el => { if (el) tips.current[i] = el }}>
-            <mesh position={[0, 0, -0.02]}><boxGeometry args={[0.019, 0.022, 0.04]} /><meshStandardMaterial color={GLOVE} roughness={0.85} /></mesh>
+      {/* manga do macacao com dobras e faixa refletiva */}
+      <mesh position={[0, -0.005, 0.28]} rotation={[Math.PI / 2, 0, 0]} material={SLEEVE}><cylinderGeometry args={[0.064, 0.0475, 0.4, 24]} /></mesh>
+      {[0.125, 0.155].map((z, i) => <mesh key={z} position={[0, -0.004, z]} material={i ? SLEEVE : FOLD}><torusGeometry args={[0.047 + i * 0.002, 0.0055, 8, 24]} /></mesh>)}
+      <mesh position={[0, -0.005, 0.215]} rotation={[Math.PI / 2, 0, 0]} material={REFL}><cylinderGeometry args={[0.0535, 0.0555, 0.05, 24]} /></mesh>
+      {/* punho de neoprene com debrum e cinta de ajuste */}
+      <mesh position={[0, -0.002, 0.082]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.86]} material={CUFF}><cylinderGeometry args={[0.04, 0.045, 0.07, 22]} /></mesh>
+      <mesh position={[0, -0.002, 0.117]} scale={[1, 0.86, 1]} material={CUFF}><torusGeometry args={[0.045, 0.0042, 8, 22]} /></mesh>
+      <mesh position={[0, 0.0185, 0.062]} material={SEAM} geometry={geo.strap} />
+      <mesh position={[0.03, 0.0195, 0.062]} material={PADM} geometry={geo.tab} />
+      {/* palma: corpo boleado, transicao para o punho, couro sintetico embaixo e base do polegar */}
+      <mesh material={FAB} geometry={geo.palm} />
+      <mesh position={[0, -0.001, 0.047]} scale={[1.05, 0.5, 0.6]} material={FAB}><sphereGeometry args={[0.042, 16, 10]} /></mesh>
+      <mesh position={[0.002, -0.0135, -0.002]} material={GRIP} geometry={geo.grip} />
+      <mesh position={[-0.03, -0.01, 0.018]} scale={[0.95, 0.72, 1.35]} material={GRIP}><sphereGeometry args={[0.021, 14, 10]} /></mesh>
+      {/* protecoes do dorso: tres nervuras e a barra dos nos dos dedos */}
+      {[-0.025, 0, 0.025].map((x, i) => <mesh key={x} position={[x, 0.0175, 0.006 - (i === 1 ? 0.003 : 0)]} material={PADM} geometry={geo.rib} />)}
+      {FINGERS.map((f, i) => (
+        <group key={i} position={[f.x, 0, f.z]} rotation={[0, f.yaw, 0]}>
+          <mesh position={[0, f.r * 0.62, 0.002]} scale={[1.18, 0.6, 1.35]} material={PADM}><sphereGeometry args={[f.r, 12, 8]} /></mesh>
+          <mesh scale={[1, 0.9, 1]} material={SEAM}><sphereGeometry args={[f.r * 1.03, 12, 8]} /></mesh>
+          <group ref={el => { if (el) j1.current[i] = el }}>
+            <Phalanx len={PH[0] * f.k} r={f.r} />
+            <group position={[0, 0, -PH[0] * f.k]} ref={el => { if (el) j2.current[i] = el }}>
+              <mesh scale={[1, 0.9, 1]} material={SEAM}><sphereGeometry args={[f.r * 0.99, 12, 8]} /></mesh>
+              <Phalanx len={PH[1] * f.k} r={f.r * 0.95} />
+              <group position={[0, 0, -PH[1] * f.k]} ref={el => { if (el) j3.current[i] = el }}>
+                <mesh scale={[1, 0.9, 1]} material={SEAM}><sphereGeometry args={[f.r * 0.93, 12, 8]} /></mesh>
+                <Phalanx len={PH[2] * f.k} r={f.r * 0.9} tip />
+              </group>
+            </group>
           </group>
         </group>
       ))}
-      {/* polegar do lado de dentro (voltado para a outra mao) */}
-      <group position={[-0.052, -0.006, 0.015]} rotation={[0, 0.7, 0]}>
-        <mesh position={[0, 0, -0.028]}><boxGeometry args={[0.022, 0.024, 0.06]} /><meshStandardMaterial color={GLOVE} roughness={0.85} /></mesh>
+      {/* polegar do lado de dentro (voltado para a outra mao): duas falanges que fecham sobre os dedos */}
+      <group position={[-0.043, -0.008, 0.02]} rotation={[0.1, 0.8, 0.35]}>
+        <group ref={th1}>
+          <mesh scale={[1, 0.9, 1]} material={SEAM}><sphereGeometry args={[0.0128, 12, 8]} /></mesh>
+          <Phalanx len={0.03} r={0.0122} />
+          <group position={[0, 0, -0.03]} ref={th2}>
+            <mesh scale={[1, 0.9, 1]} material={SEAM}><sphereGeometry args={[0.0118, 12, 8]} /></mesh>
+            <Phalanx len={0.026} r={0.0114} tip />
+          </group>
+        </group>
       </group>
     </group>
+    </>
   )
 }
 
@@ -74,6 +196,7 @@ export function Hands() {
   const wire = useRef<THREE.Mesh>(null!)
   const { camera } = useThree()
   useFrame(() => {
+    rig.current.visible = !A.view && !TW.view && !LD.view && LD.desc < 0 && !RB.ext
     rig.current.position.copy(camera.position); rig.current.quaternion.copy(camera.quaternion)
     const w = wire.current
     w.visible = M.gesture === 'pull'

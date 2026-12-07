@@ -1,81 +1,141 @@
 import { useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { R, pose, stepSim } from '../sim/state'
+import { M, R, pose, stepSim } from '../sim/state'
+import { DECK_B, blocked, floorAt, nearestFloor } from '../sim/nav'
+import { A, SEABED, ferro, stepAnchor } from '../sim/anchor'
+import { AX, AZ, LOCKER } from './Bow'
+import { hawseCam } from './Tow'
+import { T as TW, TOW, stepTow, tug } from '../sim/tow'
+import { WATER_Y } from '../sim/dims'
+import * as sfx from '../sim/sfx'
+import { B as RB, raftCut, stepRaft } from '../sim/raft'
+import { L as LD, LADS, LADX, LEN, ladCut, lz, stepLadder } from '../sim/ladder'
 
-const want = new THREE.Vector3(), wantT = new THREE.Vector3(), dir = new THREE.Vector3(), right = new THREE.Vector3()
-const UP = new THREE.Vector3(0, 1, 0)
+const want = new THREE.Vector3(), wantT = new THREE.Vector3(), dir = new THREE.Vector3()
 
-// ---- andar pelo conves (WASD) ----
+// A cena e desenhada espelhada em z (ver App.tsx) para que as estacoes fiquem a BOMBORDO: olhando para re,
+// o costado fica a direita. Toda a logica segue em coordenadas do simulador (z positivo = para fora do
+// costado); so a camera e convertida, trocando o sinal de z, e por isso os giros e o passo lateral invertem.
+const lookAtSim = (camera: THREE.Camera, p: THREE.Vector3, d: THREE.Vector3, bob = 0) => {
+  camera.position.set(p.x, p.y + bob, -p.z)
+  camera.lookAt(p.x + d.x, p.y + bob + d.y, -(p.z + d.z))
+}
+
+// ---- giro do olhar nos cortes de camera (tecla V e cortes das manobras): o mouse gira a camera em torno do ponto
+// de vista do corte, para ver o entorno; o giro volta a zero quando o corte muda ----
+const orb = { yaw: 0, pitch: 0, key: '' }
+function cutLook(camera: THREE.Camera, p: THREE.Vector3, d: THREE.Vector3) {
+  const yaw = Math.atan2(d.z, d.x) + orb.yaw, pt = Math.max(-1.45, Math.min(1.45, Math.asin(Math.max(-1, Math.min(1, d.y))) + orb.pitch))
+  orb.pitch = pt - Math.asin(Math.max(-1, Math.min(1, d.y)))                // nao acumula alem do limite
+  d.set(Math.cos(pt) * Math.cos(yaw), Math.sin(pt), Math.cos(pt) * Math.sin(yaw)); lookAtSim(camera, p, d)
+}
+
+// ---- andar pelos conveses (WASD): pisos e obstaculos em sim/nav.ts ----
 const EYE = 1.7
-// obstaculos ao nivel do conves: [x0, x1, z0, z1]
-const BLOCKS: [number, number, number, number][] = [
-  [-5.75, -4.6, -4.4, -2.5], [4.6, 5.75, -4.4, -2.5],   // torres do turco
-  [-4.6, -1.9, -3.4, -2.1],                             // guincho
-  [6.4, 7.4, -4.3, -3.5],                               // degrau de acesso a peia de vante
-  [-6.45, -5.95, -4.55, -4.05],                         // tomada do cabo de energia
-]
-const STAIR = { x0: -3.3, x1: -0.5, z0: -5.25, z1: -4.2, top: 3.15 }
-const PLAT = { x0: -0.5, x1: 1.95, z0: -5.25, z1: -3.0 }
-
-/** Altura do piso em (x, z) para quem esta no nivel "cur"; null = passagem bloqueada. */
-function floorAt(x: number, z: number, cur: number): number | null {
-  let h = 0
-  if (x >= PLAT.x0 && x <= PLAT.x1 && z >= PLAT.z0 && z <= PLAT.z1) h = STAIR.top
-  else if (x >= STAIR.x0 && x <= STAIR.x1 && z >= STAIR.z0 && z <= STAIR.z1) h = ((x - STAIR.x0) / (STAIR.x1 - STAIR.x0)) * STAIR.top
-  if (Math.abs(h - cur) <= 0.6) return h
-  if (cur > 0.6) return null          // em cima da escada ou da plataforma: guarda-corpo
-  return 0                            // no conves: passa por baixo
-}
-function blocked(x: number, z: number, level: number) {
-  if (x < -38 || x > 38 || z < -7.5 || z > -0.5) return true
-  if (level > 0.6) return false
-  return BLOCKS.some(([x0, x1, z0, z1]) => x > x0 - 0.3 && x < x1 + 0.3 && z > z0 - 0.3 && z < z1 + 0.3)
-}
+const PMAX = 1.38   // limite do olhar para cima e para baixo, em radianos
 
 /** Avanca a simulacao e leva a camera ao ponto de vista do passo atual, ou ao andar livre. */
 export function Rig() {
-  const { camera } = useThree()
+  const { camera, gl } = useThree()
   const pos = useRef(new THREE.Vector3(-9.5, 1.7, -7.2)), tgt = useRef(new THREE.Vector3(-1, 3.3, -1.6))
   const lastFrame = useRef<string>('world')
   const free = useRef({ on: false, yaw: 0, pitch: 0, floor: 0, step: '' })
+  ;(window as unknown as { __sim?: unknown }).__sim = { pos: pos.current, free: free.current, info: gl.info, raft: RB, snd: sfx.estado,   // leitura para testes
+    // auxilio de teste: leva o executante a um ponto (piso mais proximo de y), olhando na direcao yaw
+    tp: (x: number, y: number, z: number, yaw = Math.PI) => { const f = free.current; pos.current.set(x, nearestFloor(x, z, y) + EYE, z); f.on = true; f.step = R.step?.id ?? ''; f.yaw = yaw; f.pitch = -0.25; f.floor = pos.current.y - EYE } }
   useFrame((_, dtRaw) => {
     const dt = Math.min(dtRaw, 0.1)
+    const mov0 = M.swing + M.drop
     stepSim(dt)
+    sfx.winch(Math.abs(M.swing + M.drop - mov0) > 1e-6)      // guincho da baleeira: toca enquanto ela arria ou e icada
+    stepAnchor(dt)
+    stepRaft()
+    stepTow(dt)
+    stepLadder(dt)
     const st = R.step, cam = st?.cam, f = free.current, k = R.keys
     // troca de passo, pedido de volta ou passo dentro da baleeira: sai do andar livre
     if (f.on && (!st || st.id !== f.step || R.home || cam?.frame === 'boat')) { f.on = false; tgt.current.copy(pos.current).add(dir) }
     R.home = false
     // primeira tecla de movimento: assume o controle a partir de onde a camera esta
     if (!f.on && cam && cam.frame === 'world' && (k.w || k.a || k.s || k.d)) {
-      camera.getWorldDirection(dir)
+      camera.getWorldDirection(dir); dir.z = -dir.z
       f.on = true; f.step = st!.id; f.yaw = Math.atan2(dir.z, dir.x); f.pitch = Math.asin(Math.max(-1, Math.min(1, dir.y)))
-      f.floor = Math.max(0, pos.current.y - EYE) < 0.6 ? 0 : pos.current.y - EYE
+      f.floor = nearestFloor(pos.current.x, pos.current.z, pos.current.y - EYE)
       R.look.yaw = 0; R.look.pitch = 0
     }
     if (f.on) {
-      f.yaw += R.look.yaw; f.pitch = Math.max(-1.3, Math.min(1.3, f.pitch + R.look.pitch)); R.look.yaw = 0; R.look.pitch = 0
+      // em corte de camera, o mouse gira a camera do corte (e nao o executante)
+      const ck = A.view || TW.view || LD.view || RB.busy ? `${A.view}|${TW.view}|${LD.view}|${RB.cap}` : ''
+      if (ck !== orb.key) { orb.key = ck; orb.yaw = 0; orb.pitch = 0 }
+      if (ck) { orb.yaw -= R.look.yaw; orb.pitch += R.look.pitch }
+      else { f.yaw -= R.look.yaw; f.pitch = Math.max(-PMAX, Math.min(PMAX, f.pitch + R.look.pitch)) }
+      R.look.yaw = 0; R.look.pitch = 0
       const fx = Math.cos(f.yaw), fz = Math.sin(f.yaw)
       let mx = 0, mz = 0
       if (k.w) { mx += fx; mz += fz } if (k.s) { mx -= fx; mz -= fz }
-      if (k.d) { mx -= fz; mz += fx } if (k.a) { mx += fz; mz -= fx }
-      const len = Math.hypot(mx, mz)
+      if (k.d) { mx += fz; mz -= fx } if (k.a) { mx -= fz; mz += fx }
+      if (A.view || RB.busy || TW.view || LD.view || LD.desc >= 0) { mx = 0; mz = 0 }      // em corte de camera o executante nao anda
+      const len = Math.hypot(mx, mz), x0 = pos.current.x, z0 = pos.current.z
       if (len > 0) {
         const v = ((k.run ? 4.2 : 2.3) * dt) / len, p = pos.current
         // tenta o movimento inteiro; se bater, desliza em um eixo de cada vez
         for (const [dx, dz] of [[mx * v, mz * v], [mx * v, 0], [0, mz * v]]) {
           const nx = p.x + dx, nz = p.z + dz, h = floorAt(nx, nz, f.floor)
-          if (h === null || blocked(nx, nz, h)) continue
+          if (h === null || blocked(nx, nz, h, p.x, p.z)) continue
           p.x = nx; p.z = nz; f.floor = h; break
         }
       }
-      pos.current.y += (f.floor + EYE - pos.current.y) * Math.min(1, dt * 10)
-      camera.position.copy(pos.current)
+      // pega: chega perto da peca e se abaixa o que for preciso para a mao alcancar
+      let cr = 0
+      if (M.grip) {
+        const gp = M.grip.p(), p = pos.current, dx = gp[0] - p.x, dz = gp[2] - p.z, d = Math.hypot(dx, dz)
+        if (d > 0.56 && d < 3) { const v = Math.min(d - 0.5, 1.8 * dt) / d, nx = p.x + dx * v, nz = p.z + dz * v, h = floorAt(nx, nz, f.floor)
+          if (h !== null && !blocked(nx, nz, h, p.x, p.z)) { p.x = nx; p.z = nz; f.floor = h } }
+        cr = Math.max(0, Math.min(0.85, EYE - 0.34 - (gp[1] - f.floor) - 0.5))
+      }
+      M.crouch += (cr - M.crouch) * Math.min(1, dt * 6)
+      pos.current.y += (f.floor + EYE - M.crouch - pos.current.y) * Math.min(1, dt * 10)
+      // passada: as pernas e o balanco da cabeca seguem a distancia realmente andada (uma passada a cada 0,75 m)
+      const walked = Math.hypot(pos.current.x - x0, pos.current.z - z0)
+      M.blocked = len > 0 && walked < 1e-5
+      M.px = pos.current.x; M.py = f.floor; M.pz = pos.current.z
+      M.walkPhase += (walked * Math.PI) / 0.75
+      sfx.walk(walked > 1e-4 ? (k.run ? 2 : 1) : 0)           // som de passos; com Shift, de corrida
+      M.walkAmp += ((walked > 1e-4 ? 1 : 0) - M.walkAmp) * Math.min(1, dt * 8)
+      M.bob = 0.035 * M.walkAmp * Math.abs(Math.sin(M.walkPhase))
       dir.set(Math.cos(f.pitch) * fx, Math.sin(f.pitch), Math.cos(f.pitch) * fz)
-      camera.lookAt(dir.add(camera.position))
-      dir.sub(camera.position)
+      const rc = raftCut()
+      if (rc) {                    // manobra da balsa: olhar dirigido a peca ou corte externo
+        if (rc.p) want.set(...rc.p); else want.copy(pos.current)
+        dir.set(rc.t[0] - want.x, rc.t[1] - want.y, rc.t[2] - want.z).normalize()
+        cutLook(camera, want, dir); return
+      }
+      { const lc = ladCut()                                    // escada quebra-peito e balsa: nas passagens o olhar e dirigido; na escada e na balsa, e o do mouse
+        if (LD.face !== null) { f.yaw = LD.face; f.pitch = -0.35; LD.face = null }
+        if (lc) { want.set(...lc.p); if (lc.t) dir.set(lc.t[0] - lc.p[0], lc.t[1] - lc.p[1], lc.t[2] - lc.p[2]).normalize(); lookAtSim(camera, want, dir); return } }
+      if (LD.view && LD.near >= 0) { const l = LADS[LD.near], d = Math.min(l.out, LEN)      // por fora do costado, olhando a escada
+        want.set(LADX + 7, DECK_B - 1 - d * 0.35, lz(l.sb, 9 + d * 0.3)); dir.set(LADX - want.x, DECK_B - 0.5 - d * 0.5 - want.y, lz(l.sb, 0.2) - want.z); cutLook(camera, want, dir.normalize()); return }
+      if (TW.view === 1) { const [lx, lz] = TOW.lead, [nx, nz] = TOW.n, dn = Math.min(TW.out, 9)      // por fora do costado, olhando a buzina e a ponta do cabo
+        want.set(lx + nx * (8 + dn * 0.6) + nz * 3, DECK_B + 1.2 - dn * 0.5, lz + nz * (8 + dn * 0.6) - nx * 3); dir.set(lx + nx * 0.6 - want.x, DECK_B - 0.3 - dn * 0.62 - want.y, lz + nz * 0.6 - want.z); cutLook(camera, want, dir.normalize()); return }
+      if (TW.view === 2) { want.set(TOW.winch[0] + 1.6, DECK_B + 2.2, TOW.winch[1] - 4.4); dir.set(TOW.winch[0] + 1.6 - want.x, DECK_B + 0.75 - want.y, TOW.winch[1] - want.z); cutLook(camera, want, dir.normalize()); return }
+      if (TW.view === 3) { const [lx, lz] = TOW.lead, [nx, nz] = TOW.n, D = tug().D, m = D * 0.5 + 20, far = 60 + D * 0.55       // costado, cabo e AHTS no mesmo quadro
+        want.set(lx + nx * m - nz * far, WATER_Y + 24 + D * 0.15, lz + nz * m + nx * far); dir.set(lx + nx * m - want.x, WATER_Y + 4 - want.y, lz + nz * m - want.z); cutLook(camera, want, dir.normalize()); return }
+      if (A.view) {
+        const f = ferro(), [rx, ry] = f.ring
+        if (A.view === 1) { const ty = Math.max(ry - 1.6, WATER_Y + 0.5); want.set(AX + 9, ty + 3.5, AZ - 9); dir.set(AX - want.x, ty - want.y, AZ - want.z) }                // costado
+        else if (A.view === 2) { want.set(rx + 7, ry + 2.5 - f.rot * 0.8, AZ - 10); dir.set(rx + 1.2 * f.rot - want.x, ry - 1.7 + f.rot - want.y, AZ - want.z) }       // ferro de perto
+        else if (A.view === 3) { const D = Math.max(f.D, 30); want.set(AX + D * 0.6, SEABED + 13, AZ - 30 - D * 0.75); dir.set(0, -0.03, 1) }                                // fundo do mar
+        else if (A.view === 5) { const h = hawseCam(); want.set(...h.p); dir.set(h.t[0] - h.p[0], h.t[1] - h.p[1], h.t[2] - h.p[2]) }      // dentro do escovem
+        else { want.set(LOCKER.x1 - 0.3, LOCKER.y0 + 4.4, LOCKER.z1 - 0.3); dir.set(LOCKER.x0 + 1.2 - want.x, LOCKER.y0 + 3.0 - want.y, LOCKER.z0 + 1.6 - want.z) }      // paiol da amarra
+        cutLook(camera, want, dir.normalize()); return
+      }
+      lookAtSim(camera, pos.current, dir, M.bob)
       return
     }
+    M.walkAmp += (0 - M.walkAmp) * Math.min(1, dt * 8); M.bob = 0; M.blocked = false
+    sfx.walk(0)
+    M.px = pos.current.x; M.py = pos.current.y - EYE; M.pz = pos.current.z
     if (cam) {
       const b = pose()
       if (cam.frame === 'boat') { want.set(cam.p[0] + b.x, cam.p[1] + b.keelY, cam.p[2] + b.z); wantT.set(cam.t[0] + b.x, cam.t[1] + b.keelY, cam.t[2] + b.z) }
@@ -87,13 +147,13 @@ export function Rig() {
       lastFrame.current = cam.id ?? ''
       R.snap = false
     }
-    R.look.yaw = Math.max(-1.3, Math.min(1.3, R.look.yaw)); R.look.pitch = Math.max(-0.8, Math.min(0.8, R.look.pitch))
-    camera.position.copy(pos.current)
+    // olhar em volta a partir do ponto de vista do passo; para baixo vai ate ver as proprias botas
     dir.subVectors(tgt.current, pos.current).normalize()
-    right.crossVectors(dir, UP).normalize()
-    dir.applyAxisAngle(UP, -R.look.yaw).applyAxisAngle(right, R.look.pitch)
-    camera.lookAt(dir.add(camera.position))
-    dir.sub(camera.position)
+    const baseP = Math.asin(Math.max(-1, Math.min(1, dir.y)))
+    R.look.pitch = Math.max(-PMAX - baseP, Math.min(PMAX - baseP, R.look.pitch))
+    const yw = Math.atan2(dir.z, dir.x) - R.look.yaw, pt = baseP + R.look.pitch
+    dir.set(Math.cos(pt) * Math.cos(yw), Math.sin(pt), Math.cos(pt) * Math.sin(yw))
+    lookAtSim(camera, pos.current, dir)
   })
   return null
 }

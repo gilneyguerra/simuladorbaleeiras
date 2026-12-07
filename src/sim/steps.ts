@@ -5,7 +5,7 @@ export interface Cam { frame: 'world' | 'boat'; p: V3; t: V3; follow?: boolean; 
 export interface Opt { t: string; ok?: boolean; why?: string }
 export interface Step {
   id: string
-  kind: 'quiz' | 'hold'
+  kind: 'quiz' | 'hold' | 'free'
   title: string
   q?: string
   opts?: Opt[]
@@ -34,8 +34,8 @@ const C = {
   fimCurso: W([-7.1, 1.75, -2.2], [-5.53, 2.5, -3.2]),
   borda: W([-8.6, 1.7, -1.3], [0, 0, 0], true),
   timoneiro: B([-3.6, 2.6, 0], [3, 2.25, 0.25]),
-  cabine: B([-2.75, 1.8, 0], [3, 1.15, 0]),
-  liberacao: B([-3.6, 2.6, 0], [-3.25, 1.75, 0.8]),
+  cabine: B([-2.95, 2.02, 0.42], [2.2, 1.0, -0.15]),
+  liberacao: B([-3.6, 2.6, 0], [-3.25, 1.75, -0.8]),
 }
 
 for (const [k, c] of Object.entries(C)) c.id = k
@@ -308,7 +308,7 @@ export const MODO2: Step[] = [
     src: `${FD} p. 112, 313`,
   },
   {
-    id: 'm2-gatos', kind: 'quiz', poi: { f: 'boat', p: [-3.2, 1.9, 0.62] }, title: 'Liberação dos gatos', cam: C.liberacao, gesture: 'reach', dur: 3,
+    id: 'm2-gatos', kind: 'quiz', poi: { f: 'boat', p: [-3.2, 1.9, -0.62] }, title: 'Liberação dos gatos', cam: C.liberacao, gesture: 'reach', dur: 3,
     q: 'Baleeira na água. Qual é a sequência para liberar os gatos?',
     opts: [
       { t: 'Esperar a lingueta hidrostática aparecer, tirar a cinta de segurança, levantar a lingueta e puxar o braço de liberação todo para baixo', ok: true },
@@ -333,4 +333,14 @@ export const MODO2: Step[] = [
     act: () => { T.painter = 0; T.away = 1 },
     src: `${FD} p. 115`,
   },
+]
+
+/** Andar livre pelas rotas de fuga: da baleeira ate as balsas (Deck B) e o bote de resgate (Deck A). */
+export const LIVRE: Step[] = [
+  { id: 'livre', kind: 'free', title: 'Rotas de fuga', cam: { frame: 'world', p: [-1.5, 1.7, -6.3], t: [-12, 1.35, -5.9], id: 'livre' }, src: 'Gravações do tour 3D do navio e guia de rotas de fuga (fotos de bordo); medidas provisórias' },
+]
+
+// Castelo de proa: andar livre e operar com as maos o guincho de ancora (ver sim/anchor.ts).
+export const PROA: Step[] = [
+  { id: 'proa', kind: 'free', title: 'Guincho de âncora', cam: { frame: 'world', p: [10.2, -3.3 + 1.7, -3.2], t: [17, -3.3 + 1.2, -19], id: 'proa' }, src: 'Descrição de Gilney, gravações do tour 3D e desenhos de âncora, amarra e mordente (navio irmão, casco 1907); tempos e botoeira provisórios' },
 ]

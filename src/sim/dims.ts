@@ -54,5 +54,11 @@ export const DADOS: Dado[] = [
   { item: 'Baixa velocidade de arriamento', valor: '15 m/min', fonte: 'Sem valor no manual', provisorio: true },
   { item: 'Posição do punho do cabo remoto dentro da baleeira', valor: 'Junto ao teto, à frente do timoneiro', fonte: 'O arquivo só mostra a passagem pelo teto (p. 25)', provisorio: true },
   { item: 'Geometria do braço do turco (comprimento, ângulos, alcance)', valor: 'Braço de 6,2 m, de 17° a 58°', fonte: 'Forma de desenho; o arquivo não traz alcance nem altura com legenda', provisorio: true },
+  { item: 'Cintos de segurança e arranjo dos assentos', valor: 'Cadarço azul e laranja alternado, preso em dois ganchos altos e junto ao assento; interior branco; 44 assentos desenhados', fonte: 'Foto de referência enviada por Gilney (foto de banco de imagens, não da baleeira nº 2). O arranjo dos 90 assentos está no desenho N13074 (p. 9), não disponível', provisorio: true },
+  { item: 'Rota de fuga: sequência dos pontos', valor: 'Baleeiras 2 e 4 (Deck C), escada a ré da baleeira 4, balsas a vante do pé da escada (Deck B), escada para o Deck A sob a primeira, bote de resgate a ré (Deck A); tudo a bombordo', fonte: 'Guia de movimentação pelas rotas de fuga e escadas (fotos de bordo) e respostas de Gilney em 06/12/2026' },
+  { item: 'Desnível do Deck C ao Deck A', valor: '6,6 m', fonte: 'Cotas DECK (29700) e DECK (23100) do NB5813, Final Drawing p. 18' },
+  { item: 'Altura do Deck B', valor: '3,3 m abaixo do Deck C', fonte: 'Metade do desnível; sem cota no material disponível', provisorio: true },
+  { item: 'Baleeira nº 4', valor: '12 m a ré da nº 2, mesma estação', fonte: 'Posições do Laguna TWIN (precisão de cerca de 2 m)', provisorio: true },
+  { item: 'Medidas da rota (escadas, galerias, distâncias, posição das balsas e do bote)', valor: 'Estimadas', fonte: 'Estimadas pelas fotos do guia; sem planta nem cotas', provisorio: true },
   { item: 'Formas da baleeira (teto, torre, calado), guincho e plataforma', valor: 'Aproximadas', fonte: 'Desenhadas a partir do vídeo do MCB', provisorio: true },
 ]

@@ -9,22 +9,35 @@ baleeira nº 2 do navio-sonda Laguna Star até a água.
 Dê dois cliques em `Simulador de Baleeiras.html`. Ele abre no navegador, sem
 instalar nada e sem internet.
 
+O simulador abre direto no andar livre, sem menu. As manobras ficam nos
+pontos de manobra (ver `docs/MANOBRAS.md`).
+
 ## Modos
 
 | Modo | Conteúdo | Passos |
 |---|---|---|
 | 1. Descida pelo convés | Procedimento do Mestre de Cabotagem, na ordem do vídeo gravado a bordo | 14 |
 | 2. Abandono em emergência | Todos embarcam; o timoneiro puxa o cabo de acionamento remoto | 11 |
+| Rotas de fuga | Andar livre, sem quiz: baleeiras dos dois bordos (Deck C), torres de escadas na face de ré do casario, passarelas entre os bordos, balsas (Deck B), bote de resgate (Deck A) e corredor do Deck B até a proa | — |
+| Castelo de proa | Andar livre e operar com as mãos o guincho de âncora: volante do freio, manete, caixa das botoeiras e mordente (teclas E e C) | — |
 
 Cada passo mostra a fonte (minuto do vídeo ou página do Final Drawing). Nos
 passos de descida o usuário segura o cabo: puxada leve no rebatimento, puxada
 forte depois; soltar o cabo aplica o freio.
 
-Controles: W anda para vante, S para ré, A para a esquerda e D para a direita
-(as setas fazem o mesmo; Shift corre). Arraste o mouse para olhar em volta e
-use R para voltar ao ponto de vista do passo. Dá para subir a escada da
-plataforma de embarque. Dentro da baleeira o operador fica sentado, sem andar.
-Na descida, Espaço é a puxada leve e F é a puxada forte.
+Controles:
+
+| Ação | Como |
+|---|---|
+| Andar | W vante, S ré, A esquerda, D direita (ou as setas); Shift corre |
+| Olhar | Clique na cena: o mouse fica preso e o olhar segue o movimento dele. Esc ou Q solta o mouse. Sem prender, arraste |
+| Responder | Clique na alternativa, ou teclas 1 a 4; Enter continua |
+| Descer a baleeira | Segure Espaço (puxada leve) ou F (puxada forte); com o mouse preso, botão esquerdo e direito |
+| Voltar ao ponto do passo | R |
+
+Dá para subir a escada da plataforma de embarque. Olhando para baixo aparecem
+o macacão e as botas do executante. Dentro da baleeira o operador fica
+sentado, sem andar.
 
 Para abrir direto em um passo: acrescente `?modo=1&passo=5` ao endereço.
 
@@ -36,8 +49,12 @@ Para abrir direto em um passo: acrescente `?modo=1&passo=5` ao endereço.
 | `src/sim/dims.ts` | Dimensões e dados, com fonte; o que não tem fonte está marcado PROVISORIO |
 | `src/sim/steps.ts` | Passos, perguntas, respostas e fontes dos dois modos |
 | `src/sim/state.ts` | Estado da cena e física da descida |
-| `src/scene/` | Modelo 3D: baleeira, turco, guincho, convés, mãos, câmera |
+| `src/sim/nav.ts` | Pisos, escadas e obstáculos por onde o executante anda (Decks C, B e A, os dois bordos e o castelo de proa) |
+| `src/sim/anchor.ts` | Guincho de âncora: freio, mordente, manete, botoeira e amarra |
+| `src/scene/` | Modelo 3D: baleeira, turco, guincho, convés, rota de fuga (`Route.tsx`), castelo de proa (`Bow.tsx`), mãos, corpo, câmera |
 | `docs/ESCOPO.md` | Escopo, dados e pendências |
+| `docs/ROTA-DE-FUGA.md` | Rota de fuga de bombordo: o que as gravações mostram e o que é provisório |
+| `docs/BORESTE-E-PROA.md` | Boreste, passarelas, corredor até a proa e guincho de âncora |
 | `docs/referencias/` | Extração do Final Drawing, transcrição do vídeo, levantamento no Laguna TWIN |
 
 ## Para alterar o simulador
