@@ -133,3 +133,41 @@ td em { display: inline-block; margin-left: 6px; font-style: normal; font-size: 
 
 /* em todo corte de camera o mouse gira o olhar */
 .corte::after { content: "Mova o mouse (ou arraste) para olhar em volta."; color: #8fd3ff; font-size: 11.5px }
+
+/* menus enxutos: faixa fina no topo, etiquetas de estado embaixo, painel recolhivel (Tab) e tela limpa (H) */
+.topo { position: absolute; top: 10px; left: 12px; right: 12px; display: flex; align-items: flex-start; gap: 10px; pointer-events: none; z-index: 3; }
+.topo::before { content: ""; flex: 1 1 0; }
+.topo .lado { flex: 1 1 0; display: flex; justify-content: flex-end; min-width: max-content; }
+.passo { pointer-events: auto; flex: 0 1 auto; min-width: 0; max-width: 620px; display: flex; align-items: baseline; gap: 8px; background: rgba(13, 30, 42, .78); border: 1px solid #27465a; border-radius: 999px; padding: 5px 14px; font-size: 12.5px; color: #b9cad5; white-space: nowrap; overflow: hidden; }
+.passo b { color: #fff; font-size: 13px; }
+.passo span { color: #ffd84a; font-weight: 600; }
+.passo em { font-style: normal; color: #9fd9bd; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.topo.limpa .passo { opacity: .7; }
+.tools { pointer-events: auto; flex: none; display: flex; align-items: center; gap: 6px; background: rgba(13, 30, 42, .78); border: 1px solid #27465a; border-radius: 999px; padding: 3px 5px 3px 12px; font-size: 12.5px; color: #b9cad5; }
+.tools b { color: #fff; }
+.tools .mini { border-radius: 999px; padding: 3px 10px; font-size: 12px; }
+.topo.limpa .tools { background: none; border-color: transparent; opacity: .55; padding: 0; }
+.side { top: 48px; max-height: calc(100% - 60px); transition: transform .22s ease, opacity .22s ease; }
+.side.fora { transform: translateX(calc(100% + 24px)); opacity: 0; pointer-events: none; }
+.aba { position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: 20px; height: 64px; padding: 0; border-radius: 10px 0 0 10px; border: 1px solid #2f5873; border-right: 0; background: rgba(13, 30, 42, .82); color: #cfe2ee; font-size: 16px; z-index: 3; }
+.aba:hover { background: #1d4059; }
+.aba.on { right: min(372px, calc(100% - 12px)); }
+.gauge { top: auto; bottom: 12px; left: 12px; width: auto; max-width: min(64vw, 900px); background: none; border: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 5px; pointer-events: none; }
+.gauge .chip { display: inline-flex; align-items: baseline; gap: 5px; padding: 3px 9px; border-radius: 999px; background: rgba(13, 30, 42, .8); border: 1px solid #27465a; font-size: 11.5px; color: #9fb4c1; white-space: nowrap; }
+.gauge .chip b { font-size: 12px; color: #fff; max-width: none; }
+.gauge .chip.ok { border-color: #2f8f66; } .gauge .chip.ok b { color: #8fe3bb; }
+.gauge .chip.at { border-color: #b8742f; } .gauge .chip.at b { color: #ffc37a; }
+.gauge .chip.bad { border-color: #b84a42; } .gauge .chip.bad b { color: #ff9c8f; }
+.hint { top: 46px; left: 12px; }
+.acao .ruim { color: #ff9c8f; } .acao .bom { color: #9fe6c3; }
+.corte { bottom: 150px; }
+.card table td:first-child { white-space: nowrap; color: #ffd84a; }
+@media (max-width: 720px) {
+  .topo { top: 6px; left: 6px; right: 6px; justify-content: flex-start; }
+  .passo { max-width: 58vw; } .passo em { display: none; }
+  .side { top: 44px; }
+  .gauge { bottom: 8px; left: 8px; max-width: 96vw; }
+}
+
+.passo { align-items: center; padding-right: 4px; }
+.passo .rec { flex: none; border-radius: 999px; padding: 3px 10px; font-size: 12px; margin-left: 2px; }

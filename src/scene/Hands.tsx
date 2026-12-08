@@ -7,12 +7,18 @@ import { T as TW } from '../sim/tow'
 import { L as LD } from '../sim/ladder'
 import { B as RB } from '../sim/raft'
 import { M, R, pose, type Grip } from '../sim/state'
+import { Box, Cyl } from './util'
 
 interface HP { p: [number, number, number]; r: [number, number, number]; curl: number; index?: boolean }
 const IDLE = (s: number): HP => ({ p: [s * 0.25, -0.25, -0.5], r: [0.35, s * -0.2, 0], curl: 0.3 })
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 const cl = (x: number) => Math.min(1, Math.max(0, x))
 
+// lanca-retinida em punho: posicao e giro do aparelho no espaco da camera (embaixo, a direita, com a boca do tubo
+// apontando para o centro da tela), e a conversao de um ponto do aparelho para o espaco da camera
+export const DEV = { p: [0.2, -0.27, -0.32] as [number, number, number], r: [0.02, 0.1, 0] as [number, number, number] }
+const dv = new THREE.Vector3(), de = new THREE.Euler(DEV.r[0], DEV.r[1], DEV.r[2])
+const dev = (x: number, y: number, z: number): [number, number, number] => { dv.set(x, y, z).applyEuler(de); return [dv.x + DEV.p[0], dv.y + DEV.p[1], dv.z + DEV.p[2]] }
 /** Pose das maos (espaco da camera) para o gesto atual. */
 function target(s: number, t: number): HP {
   const k = M.pullK
@@ -29,6 +35,13 @@ function target(s: number, t: number): HP {
     case 'pump': { const o = Math.sin(t * 7); return { p: [s > 0 ? 0.07 : -0.09, -0.15 + 0.07 * o, -0.6 + (s > 0 ? 0 : 0.09)], r: [0.3 - 0.25 * o, 0, s * -1.2], curl: 1 } }
     case 'both': { const o = Math.sin(t * 5 + (s > 0 ? 0 : 1.6)); return { p: [s * 0.1, -0.08 + 0.02 * o, -0.62 + 0.03 * o], r: [0.15, s * 0.3, s * -0.5], curl: 0.85 } }
     case 'pull': return { p: [s * 0.04, -0.2 - (s > 0 ? 0 : 0.05), -0.52 + (s > 0 ? 0 : 0.12) + k * 0.16], r: [0.35, 0, s * -1.35], curl: 1 }
+    case 'plt': {         // lanca-retinida: mao direita atras, no gatilho; mao esquerda a frente, com o polegar no botao preto; a esquerda vai a valvula preta
+      const kick = TW.trig * 0.07
+      // mao direita: palma apoiada em cima do tubo vermelho do punho; os quatro dedos abracam o gatilho, por baixo, e o apertam
+      if (s > 0) { const q = dev(0.045, 0.138, -0.03 + kick); return { p: q, r: [0.3, 1.15, 0], curl: TW.trig > 0 ? 1 : 0.5 } }
+      if (TW.pv || (TW.pvA > 0.05 && TW.pvA < 0.95)) { const q = dev(-0.112, 0.0, -0.04); return { p: q, r: [0.2, 0.3, 1.25 - TW.pvA * 0.9], curl: 0.85 } }
+      const q = dev(-0.04, 0.085, -0.34 + kick); return { p: q, r: [0.55, -0.7, 1.3], curl: TW.safe ? 1 : 0.85 }
+    }
     case 'handle': return { p: [s * 0.045, 0.1 + (s > 0 ? 0 : 0.07) - k * 0.2, -0.46], r: [1.25, 0, s * -0.4], curl: 1 }
     default: return { ...IDLE(s), p: [s * 0.25, -0.25 + 0.006 * Math.sin(t * 1.6 + s), -0.5] }
   }
@@ -194,6 +207,7 @@ function Hand({ side }: { side: 1 | -1 }) {
 export function Hands() {
   const rig = useRef<THREE.Group>(null!)
   const wire = useRef<THREE.Mesh>(null!)
+  const plt = useRef<THREE.Group>(null!), pjm = useRef<THREE.Group>(null!), knob = useRef<THREE.Group>(null!), trg = useRef<THREE.Group>(null!), btn = useRef<THREE.Group>(null!)
   const { camera } = useThree()
   useFrame(() => {
     rig.current.visible = !A.view && !TW.view && !LD.view && LD.desc < 0 && !RB.ext
@@ -201,11 +215,45 @@ export function Hands() {
     const w = wire.current
     w.visible = M.gesture === 'pull'
     if (w.visible) w.position.set(0, -0.3, -1.52 + M.pullK * 0.16)
+    // lanca-retinida em punho: recua no disparo; o projetil some do tubo ate recarregar
+    plt.current.visible = TW.plt
+    if (TW.plt) { plt.current.position.set(DEV.p[0], DEV.p[1], DEV.p[2] + TW.trig * 0.07); plt.current.rotation.set(DEV.r[0] + TW.trig * 0.1, DEV.r[1], DEV.r[2]); pjm.current.visible = TW.loaded && !TW.pj.on; knob.current.rotation.x = -TW.pvA * 2.2; trg.current.rotation.x = -0.3 + TW.trig * 0.3; btn.current.position.z = -0.317 + (TW.safe ? 0.012 : 0) }
   })
   return (
     <group ref={rig}>
       <Hand side={1} /><Hand side={-1} />
       <mesh ref={wire} rotation={[Math.PI / 2 - 0.08, 0, 0]}><cylinderGeometry args={[0.004, 0.004, 2.2, 6]} /><meshStandardMaterial color="#8f969c" /></mesh>
+      {/* lanca-retinida Restech PLT em punho (frente = -z): ampola azul, corpo e tubo vermelhos, projetil PL T 150 branco
+          de ponta de borracha, punho superior com o botao preto na frente e o gatilho atras, valvula preta no lado esquerdo */}
+      <group ref={plt} visible={false}>
+        {/* ampola azul, com o fundo arredondado e o gargalo atras */}
+        <Cyl r={0.05} h={0.4} p={[0, 0, 0.13]} rot={[Math.PI / 2, 0, 0]} c="#1e6fd8" seg={18} rough={0.35} />
+        <mesh position={[0, 0, 0.33]} scale={[1, 1, 0.7]}><sphereGeometry args={[0.05, 16, 10]} /><meshStandardMaterial color="#1e6fd8" roughness={0.35} /></mesh>
+        <Cyl r={0.026} h={0.05} p={[0, 0, 0.385]} rot={[Math.PI / 2, 0, 0]} c="#1e6fd8" seg={12} rough={0.35} />
+        {/* corpo vermelho, com o furo lateral, e a transicao para o tubo */}
+        <Cyl r={0.048} h={0.2} p={[0, 0, -0.17]} rot={[Math.PI / 2, 0, 0]} c="#d0402a" seg={18} rough={0.4} />
+        <Cyl r={0.05} h={0.03} p={[0, 0, -0.262]} rot={[Math.PI / 2, 0, 0]} c="#b9382a" seg={18} rough={0.4} />
+        <Cyl r={0.008} h={0.004} p={[-0.047, 0.005, -0.12]} rot={[0, 0, Math.PI / 2]} c="#2a1512" seg={8} />
+        {/* tubo de lancamento: colar roscado mais grosso na base */}
+        <Cyl r={0.031} h={0.11} p={[0, 0, -0.33]} rot={[Math.PI / 2, 0, 0]} c="#c8321e" seg={14} rough={0.45} />
+        <Cyl r={0.025} h={0.4} p={[0, 0, -0.585]} rot={[Math.PI / 2, 0, 0]} c="#c8321e" seg={14} rough={0.45} />
+        {/* projetil PL T 150: haste branca dentro do tubo, corpo branco mais grosso e ponta de borracha preta */}
+        <group ref={pjm}>
+          <Cyl r={0.021} h={0.05} p={[0, 0, -0.805]} rot={[Math.PI / 2, 0, 0]} c="#f6f6f2" seg={12} />
+          <Cyl r={0.03} h={0.17} p={[0, 0, -0.91]} rot={[Math.PI / 2, 0, 0]} c="#f6f6f2" seg={14} />
+          <mesh position={[0, 0, -1.03]} rotation={[-Math.PI / 2, 0, 0]}><coneGeometry args={[0.031, 0.07, 14]} /><meshStandardMaterial color="#15181c" roughness={0.9} /></mesh>
+          <Cyl r={0.005} h={0.12} p={[0.02, -0.05, -0.8]} c="#ff7a1a" seg={5} />
+        </group>
+        {/* punho superior vermelho, com a ponta preta (botao) na frente; cinta de fixacao prateada na frente do corpo;
+            chapa vermelha furada e gatilho prateado atras */}
+        <Cyl r={0.014} h={0.47} p={[0, 0.1, -0.165]} rot={[Math.PI / 2, 0, 0]} c="#d0402a" seg={10} rough={0.4} />
+        <Box s={[0.012, 0.12, 0.028]} p={[0, 0.05, -0.3]} c="#c9cdd1" /><Cyl r={0.052} h={0.022} p={[0, 0, -0.3]} rot={[Math.PI / 2, 0, 0]} c="#c9cdd1" seg={18} />
+        <Box s={[0.008, 0.07, 0.022]} p={[0, 0.072, -0.1]} c="#c8321e" />
+        <group ref={btn} position={[0, 0.1, -0.317]}><Cyl r={0.012} h={0.035} p={[0, 0, -0.1]} rot={[Math.PI / 2, 0, 0]} c="#15181c" seg={10} /></group>
+        <group ref={trg} position={[0, 0.084, -0.09]}><Box s={[0.03, 0.007, 0.15]} p={[0, 0, 0.075]} c="#dfe2e4" /></group>
+        {/* valvula preta: botao estrelado na lateral esquerda, na juncao da ampola com o corpo */}
+        <group ref={knob} position={[-0.058, 0.0, -0.06]}><Cyl r={0.022} h={0.024} p={[0, 0, 0]} rot={[0, 0, Math.PI / 2]} c="#15181c" seg={7} /><Cyl r={0.007} h={0.03} p={[0, 0, 0]} rot={[0, 0, Math.PI / 2]} c="#c9cdd1" seg={8} /></group>
+      </group>
     </group>
   )
 }

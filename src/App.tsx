@@ -10,15 +10,24 @@ import { FOTOS } from './fotos'
 import { Body } from './scene/Body'
 import { Rig, Marker } from './scene/Rig'
 import { LIVRE, MODO1, MODO2, PROA, type Step } from './sim/steps'
-import { A, CHAIN, DEPTH, FACTOR, FILAME, ORDER, PASSOS, VISTAS, VISTA_TXT, WATER, act, ferro, nextView, prompt, resetAnchor } from './sim/anchor'
-import { ACOES, B as RB, PASSOS_BALSA, pickRaft, resetRaft, resetRafts } from './sim/raft'
+import { A, ALVO, CHAIN, DEPTH, FACTOR, FILAME, ORDER, PASSOS, VISTAS, VISTA_TXT, WATER, act, ferro, nextView, prompt, resetAnchor } from './sim/anchor'
+import { ACOES, B as RB, PASSOS_BALSA, pickRaft, resetRack, resetRafts } from './sim/raft'
 import { L as LD, LADS, LEN, PASSOS_ESC, ladAct, ladPrompt, ladUp, nextLadView, resetLadder } from './sim/ladder'
 import { BOAT_HP } from './sim/nav'
 import { wake } from './sim/sfx'
-import { PASSOS_REB, T as TW, TOW, VISTAS_REB, nextTowView, resetTow, towAct, towPrompt, tug } from './sim/tow'
+import { PASSOS_REB, T as TW, TOW, VISTAS_REB, nextTowView, resetTow, towAct, towHud, towKey, towPrompt, tug } from './sim/tow'
 import { DECK_A, DECK_B, placeName } from './sim/nav'
 import { M, R, S, T, pose, resetSim, setGesture, type Keys } from './sim/state'
 import { BOAT, DADOS, WATER_Y, WINCH } from './sim/dims'
+
+const AJUDA: Record<string, string> = {
+  "anchor": "Chegue perto de cada elemento e use E e C; V troca a câmera (executante, costado, ferro de perto, fundo do mar, paiol). Um passo esquecido bloqueia a manobra. Fonte: sequência descrita por Gilney, Arte Naval cap. 10 e desenhos do navio irmão; provisórios em docs/MANOBRAS.md",
+  "tow": "Dois pontos: a válvula branca do piso e a manete do guincho. V troca a câmera (executante, cabo fora da buzina, tambor, AHTS). Emergência de black out total: o navio sem propulsão é rebocado pelo AHTS. Fonte: descrição, fotos e gravação de Gilney (06 e 07/12/2026); comprimento do cabo, posições e AHTS provisórios",
+  "ladder": "A escada fica dobrada sob a lona, entre as balsas; é arriada à mão depois de lançar as balsas e fica presa a bordo por duas manilhas. V mostra a escada no costado. Fonte: descrição e fotos de Gilney (07/12/2026); comprimento e posição provisórios",
+  "raft": "Escolha as ações na ordem certa (teclas 1 a 5); a câmera mostra cada passo. Em cada berço, primeiro a balsa de baixo e depois a de cima. Fonte: sequência e fotos de Gilney (06 e 07/12/2026)",
+  "boat": "Cada passo é uma pergunta; resposta errada conta erro e o passo não é executado.",
+  "rota": "Pontos de manobra: baleeira nº 2 (Deck C, junto ao guincho), balsa (quina de ré do Deck B, bombordo) e guincho de âncora (castelo de proa)."
+}
 
 type Screen = 'menu' | 'run' | 'end'
 type Phase = 'ask' | 'anim' | 'ok' | 'hold' | 'free'
@@ -95,8 +104,15 @@ export default function App() {
   const [errors, setErrors] = useState(0)
   const [warn, setWarn] = useState('')
   const [dados, setDados] = useState(false)
+  // menus: painel completo recolhido por padrao (Tab), tela limpa (H), ajuda (?), dica de teclas que some depois de andar
+  const [painel, setPainel] = useState(false), [limpa, setLimpa] = useState(false), [ajuda, setAjuda] = useState(false), [dica, setDica] = useState(true)
+  const andou = useRef(0)
+  // Recomecar (botao na faixa do topo e tecla N): os equipamentos da manobra em curso voltam para a condicao inicial
+  const [rec, setRec] = useState(0)
+  const recRef = useRef(() => {})
+  const [aviso, setAviso] = useState(true)
   const [hud, setHud] = useState({ h: 0, v: 0, sw: 0, pull: 0, keys: '', blocked: false })
-  const [anc, setAnc] = useState({ brake: 1, stopper: 1, power: false, view: 0, nq: 0, radio: '', fase: '', out: 0, msg: '', bad: false, i: 0, errs: 0, done: false, nome: '', keys: '', ctx: 'rota' as 'rota' | 'anchor' | 'raft' | 'boat' | 'tow' | 'ladder', rnome: '', li: 0, lerrs: 0, lout: 0, lmsg: '', lbad: false, lview: 0, lcap: '', ti: 0, terrs: 0, tout: 0, tmsg: '', tbad: false, tview: 0, tcap: '', those: false, tvalve: false, ri: 0, rerrs: 0, rdone: false, rmsg: '', rbad: false, rcap: '' })
+  const [anc, setAnc] = useState({ tx: { tie: false, plt: false, pv: false, tOpen: 0, press: 0, shots: 6, safe: false, elev: 0, ahts: -1, wait: false, voo: false, hit: false }, falta: 99, brake: 1, stopper: 1, pin: 1, cable: 1, area: false, power: false, view: 0, nq: 0, radio: '', fase: '', out: 0, msg: '', bad: false, i: 0, errs: 0, done: false, nome: '', keys: '', ctx: 'rota' as 'rota' | 'anchor' | 'raft' | 'boat' | 'tow' | 'ladder', rnome: '', li: 0, lerrs: 0, lout: 0, lmsg: '', lbad: false, lview: 0, lcap: '', ti: 0, terrs: 0, tout: 0, tmsg: '', tbad: false, tview: 0, tcap: '', those: false, tvalve: false, ri: 0, rerrs: 0, rdone: false, rmsg: '', rbad: false, rcap: '' })
   const [seed, setSeed] = useState(1)
   const [locked, setLocked] = useState(false)
   const viewRef = useRef<HTMLDivElement>(null)
@@ -152,12 +168,12 @@ export default function App() {
   // leituras do painel
   useEffect(() => {
     if (screen !== 'run') return
-    const id = setInterval(() => { const p = pose(); setHud({ h: p.toWater, v: M.speed * 60, sw: M.swing, pull: M.pull, keys: (['w', 'a', 's', 'd'] as const).filter(k => R.keys[k]).join(''), blocked: M.blocked })
+    const id = setInterval(() => { const p = pose(); if (R.keys.w || R.keys.a || R.keys.s || R.keys.d) { andou.current += 0.12; if (andou.current > 6) setDica(false) } setHud({ h: p.toWater, v: M.speed * 60, sw: M.swing, pull: M.pull, keys: (['w', 'a', 's', 'd'] as const).filter(k => R.keys[k]).join(''), blocked: M.blocked })
       const pr = ladPrompt() ?? towPrompt() ?? prompt(), free = R.step?.kind === 'free'
       const boat = free && Math.abs(M.py) < 0.4 && Math.hypot(M.px - BOAT_HP[0], M.pz - BOAT_HP[1]) < 1.8
       nearBoat.current = boat
       const ctx = !free ? 'rota' : boat ? 'boat' : RB.near || RB.busy ? 'raft' : LD.near >= 0 ? 'ladder' : TW.near ? 'tow' : M.px > 8.6 && Math.abs(M.py - DECK_B) < 0.4 ? 'anchor' : 'rota'
-      setAnc({ brake: A.brake, stopper: A.stopperT, power: A.power, view: A.view, nq: A.nq, radio: A.radio, fase: ctx === 'anchor' ? ferro().fase : '', out: A.out, msg: A.msg, bad: A.bad, i: A.i, errs: A.errs, done: A.done, ctx, ri: RB.i, rerrs: RB.errs, rdone: RB.done, rmsg: RB.msg, rbad: RB.bad, rcap: RB.cap, rnome: RB.nome, li: LADS[Math.max(0, LD.near)].i, lerrs: LADS[Math.max(0, LD.near)].errs, lout: LADS[Math.max(0, LD.near)].out, lmsg: LADS[Math.max(0, LD.near)].msg, lbad: LADS[Math.max(0, LD.near)].bad, lview: LD.view, lcap: LD.desc >= 0 ? LD.cap : '', ti: TW.i, terrs: TW.errs, tout: TW.out, tmsg: TW.msg, tbad: TW.bad, tview: TW.view, tcap: tug().cap, those: TW.hose, tvalve: TW.valveT > 0,
+      setAnc({ tx: towHud(), falta: ALVO - A.out, brake: A.brake, stopper: A.stopperT, pin: A.pinT, cable: A.cableT, area: A.area, power: A.power, view: A.view, nq: A.nq, radio: A.radio, fase: ctx === 'anchor' ? ferro().fase : '', out: A.out, msg: A.msg, bad: A.bad, i: A.i, errs: A.errs, done: A.done, ctx, ri: RB.i, rerrs: RB.errs, rdone: RB.done, rmsg: RB.msg, rbad: RB.bad, rcap: RB.cap, rnome: RB.nome, li: LADS[Math.max(0, LD.near)].i, lerrs: LADS[Math.max(0, LD.near)].errs, lout: LADS[Math.max(0, LD.near)].out, lmsg: LADS[Math.max(0, LD.near)].msg, lbad: LADS[Math.max(0, LD.near)].bad, lview: LD.view, lcap: LD.desc >= 0 ? LD.cap : '', ti: TW.i, terrs: TW.errs, tout: TW.out, tmsg: TW.msg, tbad: TW.bad, tview: TW.view, tcap: tug().cap, those: TW.hose, tvalve: TW.valveT > 0,
         nome: !free ? '' : boat ? 'Baleeira nº 2 · guincho e turco' : RB.near ? 'Balsa salva-vidas' : pr?.nome ?? '', keys: boat ? 'E: descida pelo convés (procedimento do MCB) · C: abandono em emergência' : RB.near ? 'teclas 1 a 5: escolha a ação no painel · N: recomeçar a manobra' : pr?.keys ?? '' })
       setLocal(R.step?.cam.frame === 'boat' ? 'Baleeira nº 2' : placeName(M.px, M.py, M.pz))
       if (R.step?.kind === 'free') setSeen(v => { const add = PONTOS.filter(q => !v.includes(q.id) && q.hit(M.px, M.py, M.pz)).map(q => q.id); return add.length ? [...v, ...add] : v }) }, 120)
@@ -180,6 +196,10 @@ export default function App() {
         e.preventDefault(); return
       }
       if (!e.repeat && (e.code === 'KeyI' || e.key === 'i' || e.key === 'I') && EQ.near) { if (document.pointerLockElement) document.exitPointerLock(); setFoto({ id: EQ.near, i: 0 }); return }
+      if (e.key === 'Tab') { e.preventDefault(); if (!e.repeat) { setPainel(v => !v); setLimpa(false) } return }
+      if (!e.repeat && (e.code === 'KeyH' || e.key === 'h' || e.key === 'H')) { setLimpa(v => !v); return }
+      if (e.key === 'F1') { e.preventDefault(); if (document.pointerLockElement) document.exitPointerLock(); setAjuda(v => !v); return }
+      if (e.key === 'Escape') setAjuda(false)
       const mv = moveKey(e)
       if (mv) { R.keys[mv] = true; e.preventDefault() }
       if (e.key === 'Shift') R.keys.run = true
@@ -187,10 +207,12 @@ export default function App() {
       if (/^[1-4]$/.test(e.key)) keyRef.current.pick(Number(e.key) - 1)
       if (/^[1-5]$/.test(e.key) && R.step?.kind === 'free') pickRaft(Number(e.key) - 1)
       if (!e.repeat && (e.code === 'KeyV' || e.key === 'v' || e.key === 'V') && R.step?.kind === 'free') { if (LD.near >= 0) { A.view = 0; nextLadView() } else if (TW.near) { A.view = 0; nextTowView() } else if (M.px > 8.6 && Math.abs(M.py - DECK_B) < 0.4) nextView(); else A.view = 0 }
-      if (!e.repeat && (e.code === 'KeyN' || e.key === 'n' || e.key === 'N') && R.step?.kind === 'free') { if (RB.near) resetRaft(); else if (LD.near >= 0) resetLadder(); else if (TW.near) resetTow(); else if (A.near) resetAnchor() }
+      if (!e.repeat && (e.code === 'KeyN' || e.key === 'n' || e.key === 'N') && R.step?.kind === 'free') recRef.current()
       if (e.key === 'Enter') { keyRef.current.enter(); e.preventDefault() }
       if ((e.code === 'KeyQ' || e.key === 'q' || e.key === 'Q') && document.pointerLockElement) document.exitPointerLock()
       if (e.code === 'KeyR' || e.key === 'r' || e.key === 'R') R.home = true
+      if (!e.repeat && e.code === 'KeyB') towKey('b', true)
+      if (!e.repeat && e.code === 'KeyG') towKey('g', true)
       if (!e.repeat && (e.code === 'KeyE' || e.key === 'e' || e.key === 'E')) { if (nearBoat.current) keyRef.current.go(1); else if (LD.near >= 0) ladAct(true); else if (TW.near) towAct(1, true); else act(1, true) }
       if (!e.repeat && (e.code === 'KeyC' || e.key === 'c' || e.key === 'C')) { if (nearBoat.current) keyRef.current.go(2); else if (LD.desc >= 0) ladUp(); else if (TW.near) towAct(-1, true); else act(-1, true) }
       if (R.step?.kind !== 'hold') return
@@ -201,6 +223,7 @@ export default function App() {
       const mv = moveKey(e)
       if (mv) R.keys[mv] = false
       if (e.key === 'Shift') R.keys.run = false
+      if (e.code === 'KeyB') towKey('b', false)
       if (e.code === 'KeyE' || e.key === 'e' || e.key === 'E') { act(1, false); towAct(1, false); ladAct(false) }
       if (e.code === 'KeyC' || e.key === 'c' || e.key === 'C') { act(-1, false); towAct(-1, false) }
       if (e.code === 'Space' || e.code === 'KeyF' || e.key === ' ' || e.key === 'f' || e.key === 'F') M.pull = 0
@@ -271,6 +294,54 @@ export default function App() {
   })
 
   const fotoEq = foto ? EQUIP.find(e => e.id === foto.id) : undefined, fotoN = fotoEq?.fotos.length ?? 0, fotoIt = fotoEq?.fotos[(foto?.i ?? 0) % Math.max(1, fotoN)]
+  // faixa do topo, etiquetas de estado e aviso da manobra em curso
+  const livre = phase === 'free', ctx = anc.ctx
+  const precisa = !livre || ctx === 'raft' || ctx === 'boat'          // perguntas e escolhas: o painel nao pode ficar escondido
+  const mostra = precisa || (painel && !limpa)
+  const man = !livre ? { t: NOME[mode].split(':')[0], i: idx, n: steps.length, fim: false, feito: step?.title ?? '' }
+    : ctx === 'anchor' ? { t: 'Guincho de âncora', i: anc.i, n: PASSOS.length, fim: anc.done, feito: anc.i ? PASSOS[anc.i - 1].t : '' }
+    : ctx === 'tow' ? { t: 'Cabo de reboque de emergência', i: anc.ti, n: PASSOS_REB.length, fim: anc.ti >= PASSOS_REB.length, feito: anc.ti ? PASSOS_REB[anc.ti - 1] : '' }
+    : ctx === 'ladder' ? { t: 'Escada quebra-peito', i: anc.li, n: PASSOS_ESC.length, fim: anc.li >= PASSOS_ESC.length, feito: anc.li ? PASSOS_ESC[anc.li - 1] : '' }
+    : ctx === 'raft' ? { t: anc.rnome || 'Balsa salva-vidas', i: anc.ri, n: PASSOS_BALSA.length, fim: anc.rdone, feito: '' }
+    : null
+  type Chip = { l: string; v: string; k?: 'ok' | 'at' | 'bad' }
+  const chips: Chip[] = !livre ? [
+    { l: 'Descida restante', v: `${hud.h.toFixed(1)} m` }, { l: 'Velocidade', v: `${hud.v.toFixed(0)} m/min` },
+    { l: 'Braço do turco', v: hud.sw >= 1 ? 'rebatido' : hud.sw > 0 ? `${Math.round(hud.sw * 100)} %` : 'estivado' },
+    { l: 'Freio', v: hud.pull ? 'aberto' : 'aplicado', k: hud.pull ? 'at' : 'ok' }, { l: 'Erros', v: String(errors), k: errors ? 'bad' : undefined },
+  ] : ctx === 'anchor' ? [
+    { l: 'Guincho', v: anc.power ? 'ligado' : 'desligado', k: anc.power ? 'at' : undefined },
+    { l: 'Freio', v: anc.brake > 0.95 ? 'atuado' : anc.brake < 0.05 ? 'aberto' : `${Math.round(anc.brake * 100)} %`, k: anc.brake > 0.95 ? 'ok' : 'at' },
+    { l: 'Área livre', v: anc.area ? 'verificada' : 'não verificada', k: anc.area ? 'ok' : undefined },
+    { l: 'Cabo stopper', v: anc.cable ? 'passado' : 'retirado', k: anc.cable ? 'ok' : 'at' },
+    { l: 'Pino trava', v: anc.pin === 1 ? 'no lugar' : anc.pin ? 'sem o contrapino' : 'retirado', k: anc.pin === 1 ? 'ok' : 'at' },
+    { l: 'Mordente', v: anc.stopper ? 'travado' : 'liberado', k: anc.stopper ? 'ok' : 'at' },
+    ...(anc.out > 0.05 ? [{ l: 'Amarra', v: `${anc.out.toFixed(1)} m` }, { l: 'Quartéis', v: `${anc.nq} de ${ORDER}` }, { l: 'Ferro', v: anc.fase }, ...(anc.falta < 30 && !anc.done && anc.i <= 9 ? [{ l: `Marca do ${ORDER + 1}º quartel`, v: anc.falta > 0.05 ? `a ${anc.falta.toFixed(1)} m do mordente` : anc.falta > -2 ? 'no mordente' : `${(-anc.falta).toFixed(1)} m além do mordente`, k: Math.abs(anc.falta) <= 2 ? 'ok' as const : 'at' as const }] : [])] : []),
+    { l: 'Erros', v: String(anc.errs), k: anc.errs ? 'bad' as const : undefined },
+  ] : ctx === 'tow' ? [
+    { l: 'Mangueira', v: anc.those ? 'conectada' : 'solta', k: anc.those ? 'ok' : undefined }, { l: 'Válvula de ar', v: anc.tvalve ? 'aberta' : 'fechada', k: anc.tvalve ? 'at' : undefined },
+    { l: 'Retinida', v: anc.tx.hit ? 'no AHTS' : anc.tx.voo ? 'no ar' : anc.tx.tie ? 'amarrada no mensageiro' : 'solta', k: anc.tx.tie ? 'ok' : undefined },
+    { l: 'Cabo pago', v: `${anc.tout.toFixed(1)} de ${TOW.len} m` },
+    ...(anc.tx.ahts >= 0 && !anc.tx.hit ? [{ l: 'AHTS', v: anc.tx.wait ? `em posição, a ${anc.tx.ahts.toFixed(0)} m` : 'aproximando', k: anc.tx.wait ? 'ok' as const : 'at' as const }] : []),
+    ...(anc.tx.plt ? [{ l: 'Válvula preta', v: anc.tx.pv ? `aberta há ${anc.tx.tOpen.toFixed(0)} s` : 'fechada', k: anc.tx.pv ? 'at' as const : undefined },
+      { l: 'Antecâmara', v: `${Math.round(anc.tx.press * 100)} %`, k: anc.tx.press >= 0.75 ? 'ok' as const : anc.tx.press > 0.05 ? 'at' as const : undefined },
+      { l: 'Elevação', v: `${anc.tx.elev.toFixed(0)}°` }, { l: 'Botão preto', v: anc.tx.safe ? 'apertado' : 'solto', k: anc.tx.safe ? 'at' as const : undefined },
+      { l: 'Disparos na ampola', v: String(anc.tx.shots) }] : []),
+    { l: 'Erros', v: String(anc.terrs), k: anc.terrs ? 'bad' : undefined },
+  ] : ctx === 'ladder' ? [
+    { l: 'Escada arriada', v: `${anc.lout.toFixed(1)} de ${LEN.toFixed(1)} m` }, { l: 'Erros', v: String(anc.lerrs), k: anc.lerrs ? 'bad' : undefined },
+  ] : ctx === 'raft' ? [{ l: 'Erros', v: String(anc.rerrs), k: anc.rerrs ? 'bad' : undefined }] : []
+  const av = !livre || mostra ? null : ctx === 'anchor' ? { t: [anc.radio, anc.msg, anc.done ? `Manobra concluída com ${anc.errs} erro(s). N recomeça.` : ''].filter(Boolean).join(' · '), bad: anc.bad }
+    : ctx === 'tow' ? { t: anc.tmsg, bad: anc.tbad } : ctx === 'ladder' ? { t: anc.lmsg, bad: anc.lbad } : null
+  const avT = av?.t ?? '', avBad = !!av?.bad
+  // aviso de passo certo some sozinho; o de passo errado fica ate o proximo
+  useEffect(() => { setAviso(true); if (!avT || avBad) return; const id = setTimeout(() => setAviso(false), 8000); return () => clearTimeout(id) }, [avT, avBad])
+  recRef.current = () => {
+    if (!livre) { start(mode); return }
+    if (ctx === 'raft' || RB.near) resetRack(); else if (ctx === 'ladder' || LD.near >= 0) resetLadder(); else if (ctx === 'tow' || TW.near) resetTow(); else if (ctx === 'anchor') resetAnchor(); else return
+    setGesture('idle'); setRec(Date.now())
+  }
+  useEffect(() => { if (!rec) return; const id = setTimeout(() => setRec(0), 5000); return () => clearTimeout(id) }, [rec])
   const secs = Math.round((tEnd.current - t0.current) / 1000)
   const max = steps.length * 10
 
@@ -297,18 +368,30 @@ export default function App() {
 
       {screen === 'run' && step && (
         <>
-          <div className="top">
-            <div className="pill"><b>{NOME[mode]}</b><span>{mode >= 3 ? local : `Passo ${idx + 1} de ${steps.length} · ${step.title}`}</span></div>
+          <div className={`topo ${limpa ? 'limpa' : ''}`}>
+            {man && <div className="passo" title={man.feito}>
+              <b>{man.t}</b>
+              <span>{man.fim ? 'concluída' : `passo ${Math.min(man.i + 1, man.n)} de ${man.n}`}</span>
+              {livre && man.feito && !man.fim && <em>feito: {man.feito}</em>}
+              {!livre && <em>{man.feito}</em>}
+              <button className="mini rec" onClick={() => recRef.current()} title="Volta todos os equipamentos desta manobra para a condição inicial (N)">↺ Recomeçar</button>
+            </div>}
+            <div className="lado"><div className="tools">
+              {limpa ? <button className="mini" onClick={() => setLimpa(false)} title="Mostrar os menus (H)">Menus · H</button> : <>
+                {mode >= 3 ? <span>Locais <b>{seen.length} de {PONTOS.length}</b></span> : <span>Pontos <b>{score}</b></span>}
+                <button className="mini" onClick={() => setDados(true)}>Dados</button>
+                <button className="mini" onClick={() => { if (document.pointerLockElement) document.exitPointerLock(); andou.current = 0; setDica(true); setAjuda(true) }} title="Teclas e ajuda (F1)">?</button>
+                {!precisa && <button className="mini" onClick={() => setPainel(v => !v)} title="Abrir ou recolher o painel (Tab)">{painel ? 'Recolher ›' : '‹ Painel'}</button>}
+                <button className="mini" onClick={() => setLimpa(true)} title="Esconder os menus (H)">Tela limpa</button>
+                {mode < 3 && <button className="mini" onClick={() => start(3)}>Sair da manobra</button>}
+              </>}
+            </div></div>
           </div>
-          <div className="bar"><i style={{ width: `${(idx / steps.length) * 100}%` }} /></div>
+          <div className="bar"><i style={{ width: `${(man ? man.i / man.n : 0) * 100}%` }} /></div>
+          {!precisa && !limpa && <button className={`aba ${painel ? 'on' : ''}`} onClick={() => setPainel(v => !v)} title="Abrir ou recolher o painel (Tab)">{painel ? '›' : '‹'}</button>}
 
-          {/* coluna da direita: pontos e, logo abaixo, o quiz */}
-          <div className="side">
-            <div className="pill right">
-              {mode >= 3 ? <span>Locais visitados <b>{seen.length} de {PONTOS.length}</b></span> : <><span>Pontos <b>{score}</b></span><span>Erros <b>{errors}</b></span></>}
-              <button className="mini" onClick={() => setDados(true)}>Dados</button>
-              {mode < 3 && <button className="mini" onClick={() => start(3)}>Sair da manobra</button>}
-            </div>
+          {/* painel completo: fica recolhido fora da tela; abre pela aba lateral ou por Tab. Perguntas e escolhas aparecem sempre */}
+          <div className={`side ${mostra ? '' : 'fora'}`}>
           <div className="panel">
             {phase === 'free' && anc.ctx === 'anchor' && (
               <>
@@ -316,12 +399,10 @@ export default function App() {
                 <ol className="proc">
                   {PASSOS.map((q, n) => <li key={n} className={n < anc.i ? 'ok' : n === anc.i && anc.bad ? 'falta' : ''}>{n < anc.i || (n === anc.i && anc.bad) ? q.t : '· · ·'}</li>)}
                 </ol>
-                <div className="estado"><span>Guincho <b>{anc.power ? 'ligado' : 'desligado'}</b></span><span>Freio <b>{anc.brake > 0.95 ? 'atuado' : anc.brake < 0.05 ? 'aberto' : `${Math.round(anc.brake * 100)} %`}</b></span><span>Mordente <b>{anc.stopper ? 'baixado' : 'levantado'}</b></span><span>Amarra paga <b>{anc.out.toFixed(1)} m</b></span><span>Quartéis na água <b>{anc.nq} de {ORDER}</b></span><span>Ferro <b>{anc.fase}</b></span><span>Erros <b>{anc.errs}</b></span></div>
-                <div className="estado"><span>Profundidade <b>{DEPTH} m</b></span><span>Borda livre <b>{WATER.toFixed(1)} m</b></span><span>Fator <b>{FACTOR}</b></span><span>Filame <b>({DEPTH} + {WATER.toFixed(1)}) × {FACTOR} = {FILAME.toFixed(0)} m ≈ {ORDER} quartéis de {CHAIN.shot} m</b></span></div>
+                <div className="estado"><span>Guincho <b>{anc.power ? 'ligado' : 'desligado'}</b></span><span>Freio <b>{anc.brake > 0.95 ? 'atuado' : anc.brake < 0.05 ? 'aberto' : `${Math.round(anc.brake * 100)} %`}</b></span><span>Área livre <b>{anc.area ? 'verificada' : 'não verificada'}</b></span><span>Cabo stopper <b>{anc.cable ? 'passado' : 'retirado'}</b></span><span>Pino trava <b>{anc.pin === 1 ? 'no lugar' : anc.pin ? 'sem o contrapino' : 'retirado'}</b></span><span>Mordente <b>{anc.stopper ? 'travado' : 'liberado'}</b></span><span>Amarra paga <b>{anc.out.toFixed(1)} m</b></span><span>Quartéis na água <b>{anc.nq} de {ORDER}</b></span><span>Ferro <b>{anc.fase}</b></span><span>Erros <b>{anc.errs}</b></span></div>
                 {anc.radio && <div className="msg good">{anc.radio}</div>}
                 {anc.msg && <div className={`msg ${anc.bad ? 'bad' : 'good'}`}>{anc.msg}</div>}
                 {anc.done && <div className="msg good">Manobra concluída com {anc.errs} erro(s). N recomeça.</div>}
-                <div className="foot"><span className="src">Chegue perto de cada elemento e use E e C; V troca a câmera (executante, costado, ferro de perto, fundo do mar, paiol). Um passo esquecido bloqueia a manobra. Fonte: sequência descrita por Gilney, Arte Naval cap. 10 e desenhos do navio irmão; provisórios em docs/MANOBRAS.md</span></div>
               </>
             )}
             {phase === 'free' && anc.ctx === 'tow' && (
@@ -332,7 +413,6 @@ export default function App() {
                 </ol>
                 <div className="estado"><span>Mangueira <b>{anc.those ? 'conectada' : 'solta'}</b></span><span>Válvula de ar <b>{anc.tvalve ? 'aberta' : 'fechada'}</b></span><span>Cabo pago <b>{anc.tout.toFixed(1)} de {TOW.len} m</b></span><span>Erros <b>{anc.terrs}</b></span></div>
                 {anc.tmsg && <div className={`msg ${anc.tbad ? 'bad' : 'good'}`}>{anc.tmsg}</div>}
-                <div className="foot"><span className="src">Dois pontos: a válvula branca do piso e a manete do guincho. V troca a câmera (executante, cabo fora da buzina, tambor, AHTS). Emergência de black out total: o navio sem propulsão é rebocado pelo AHTS. Fonte: descrição, fotos e gravação de Gilney (06 e 07/12/2026); comprimento do cabo, posições e AHTS provisórios</span></div>
               </>
             )}
             {phase === 'free' && anc.ctx === 'ladder' && (
@@ -343,7 +423,6 @@ export default function App() {
                 </ol>
                 <div className="estado"><span>Escada arriada <b>{anc.lout.toFixed(1)} de {LEN.toFixed(1)} m</b></span><span>Erros <b>{anc.lerrs}</b></span></div>
                 {anc.lmsg && <div className={`msg ${anc.lbad ? 'bad' : 'good'}`}>{anc.lmsg}</div>}
-                <div className="foot"><span className="src">A escada fica dobrada sob a lona, entre as balsas; é arriada à mão depois de lançar as balsas e fica presa a bordo por duas manilhas. V mostra a escada no costado. Fonte: descrição e fotos de Gilney (07/12/2026); comprimento e posição provisórios</span></div>
               </>
             )}
             {phase === 'free' && anc.ctx === 'raft' && (
@@ -356,7 +435,6 @@ export default function App() {
                 <div className="estado"><span>Passos feitos <b>{anc.ri} de {PASSOS_BALSA.length}</b></span><span>Erros <b>{anc.rerrs}</b></span></div>
                 {anc.rmsg && <div className={`msg ${anc.rbad ? 'bad' : 'good'}`}>{anc.rmsg}</div>}
                 {anc.rdone && <div className="msg good">Manobra concluída com {anc.rerrs} erro(s). N recomeça.</div>}
-                <div className="foot"><span className="src">Escolha as ações na ordem certa (teclas 1 a 5); a câmera mostra cada passo. Em cada berço, primeiro a balsa de baixo e depois a de cima. Fonte: sequência e fotos de Gilney (06 e 07/12/2026)</span></div>
               </>
             )}
             {phase === 'free' && anc.ctx === 'boat' && (
@@ -366,7 +444,6 @@ export default function App() {
                   <button className="opt" onClick={() => start(1)}><i>E</i>Descida pelo convés: procedimento do Mestre de Cabotagem ({MODO1.length} passos)</button>
                   <button className="opt" onClick={() => start(2)}><i>C</i>Abandono em emergência: acionamento remoto pelo timoneiro ({MODO2.length} passos)</button>
                 </div>
-                <div className="foot"><span className="src">Cada passo é uma pergunta; resposta errada conta erro e o passo não é executado.</span></div>
               </>
             )}
             {phase === 'free' && anc.ctx === 'rota' && (
@@ -375,7 +452,6 @@ export default function App() {
                 <ul className="rota">
                   {PONTOS.map(q => <li key={q.id} className={seen.includes(q.id) ? 'ok' : ''}>{q.label}</li>)}
                 </ul>
-                <div className="foot"><span className="src">Pontos de manobra: baleeira nº 2 (Deck C, junto ao guincho), balsa (quina de ré do Deck B, bombordo) e guincho de âncora (castelo de proa). <button className="link" onClick={() => setDados(true)}>Dados e fontes</button></span></div>
               </>
             )}
             {phase !== 'hold' && phase !== 'free' && (
@@ -418,17 +494,16 @@ export default function App() {
           {anc.lcap && <div className="corte"><b>Escada quebra-peito e balsa</b><span>{anc.lcap}</span></div>}
           {anc.lview > 0 && <div className="corte"><b>Escada quebra-peito no costado</b><span>Presa em cima pelas duas manilhas, a escada desce encostada no costado até perto da água. V volta ao executante.</span></div>}
           {anc.view > 0 && <div className="corte"><b>{VISTAS[anc.view]}</b><span>{VISTA_TXT[anc.view]} V troca a câmera.</span></div>}
-          {anc.nome && !anc.rcap && <div className="acao"><b>{anc.nome}</b><span>{anc.keys}</span></div>}
-          <div className="gauge">
-            <div><span>Local</span><b className="loc">{local}</b></div>
-            {mode < 3 && <>
-            <div><span>Descida restante</span><b>{hud.h.toFixed(1)} m</b></div>
-            <div><span>Velocidade</span><b>{hud.v.toFixed(0)} m/min</b></div>
-            <div><span>Braço do turco</span><b>{hud.sw >= 1 ? 'rebatido' : hud.sw > 0 ? `${Math.round(hud.sw * 100)} %` : 'estivado'}</b></div>
-            <div><span>Freio</span><b className={hud.pull ? 'open' : ''}>{hud.pull ? 'aberto' : 'aplicado'}</b></div>
-            </>}
-          </div>
-          <div className="hint">
+          {(anc.nome || (avT && aviso) || rec > 0) && !anc.rcap && <div className="acao">
+            {anc.nome && <><b>{anc.nome}</b><span>{anc.keys}</span></>}
+            {rec > 0 ? <span className="bom">Manobra recomeçada: equipamentos na condição inicial.</span> : avT && aviso && <span className={avBad ? 'ruim' : 'bom'}>{avT}</span>}
+          </div>}
+          {!limpa && <div className="gauge">
+            <span className="chip"><b className="loc">{local}</b></span>
+            {chips.map(c => <span key={c.l} className={`chip ${c.k ?? ''}`}>{c.l} <b>{c.v}</b></span>)}
+          </div>}
+          {limpa && <b className="loc" style={{ display: 'none' }}>{local}</b>}
+          {(dica || hud.blocked) && !limpa && <div className="hint">
             {step.cam.frame === 'boat' ? (
               <span>Neste passo o executante está na baleeira e não anda · {locked ? 'mova o mouse para olhar · Esc ou Q solta o mouse' : 'clique na cena para olhar com o mouse'}</span>
             ) : (
@@ -437,7 +512,7 @@ export default function App() {
                 <span>{hud.blocked ? 'caminho bloqueado: contorne o obstáculo' : locked ? 'anda · mova o mouse para olhar · 1 a 4 respondem · Enter continua · Esc ou Q solta o mouse' : 'anda · clique na cena para olhar com o mouse · R volta ao ponto do passo'}</span>
               </>
             )}
-          </div>
+          </div>}
         </>
       )}
 
@@ -474,8 +549,26 @@ export default function App() {
                 ))}
               </tbody>
             </table>
+            <p className="fine">Fundeio: profundidade {DEPTH} m; borda livre {WATER.toFixed(1)} m; fator {FACTOR}; filame ({DEPTH} + {WATER.toFixed(1)}) × {FACTOR} = {FILAME.toFixed(0)} m ≈ {ORDER} quartéis de {CHAIN.shot} m.</p>
             <p className="fine">Baleeira de {BOAT.persons} pessoas; nível da água em {Math.abs(WATER_Y).toFixed(1)} m abaixo do convés; alta velocidade de {(WINCH.lowerMax * 60).toFixed(0)} m/min.</p>
             <button className="go" onClick={() => setDados(false)}>Fechar</button>
+          </div>
+        </div>
+      )}
+      {ajuda && (
+        <div className="overlay" onClick={() => setAjuda(false)}>
+          <div className="card" onClick={e => e.stopPropagation()}>
+            <h1>Teclas e ajuda</h1>
+            <table><tbody>
+              <tr><td><b>W A S D</b></td><td>andar · Shift corre · R volta ao ponto do passo</td></tr>
+              <tr><td><b>Mouse</b></td><td>clique na cena para olhar · Esc ou Q solta o mouse</td></tr>
+              <tr><td><b>E · C</b></td><td>agir no equipamento ao alcance das mãos</td></tr>
+              <tr><td><b>1 a 5 · Enter</b></td><td>responder e continuar</td></tr>
+              <tr><td><b>V · N · I</b></td><td>trocar a câmera · recomeçar a manobra · foto real</td></tr>
+              <tr><td><b>Tab · H · F1</b></td><td>painel completo · tela limpa · esta ajuda</td></tr>
+            </tbody></table>
+            {livre && AJUDA[ctx] && <p>{AJUDA[ctx]}</p>}
+            <button className="go" onClick={() => setAjuda(false)}>Fechar</button>
           </div>
         </div>
       )}

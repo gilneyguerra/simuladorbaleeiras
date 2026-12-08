@@ -52,19 +52,74 @@ vídeo genérico: no Laguna não há embreagem no guincho de âncora e o ferro
 é arriado pelo motor). Chegar perto de cada elemento; teclas E e C; V troca
 a câmera; N recomeça.
 
-1. Ligar o guincho na caixa das botoeiras (E abre a porta, C liga)
-2. Liberar o mordente (levantar a alavanca)
-3. Liberar o freio no volante (segurar C) até os elos começarem a descer
-   devagar, e manter o volante nessa posição (soltar a tecla)
-4. Arriar pela manete: E empurra para frente e desce a amarra; C puxa para
-   trás e recolhe. Até 4 quartéis no convés
-5. Atuar o freio (volante no sentido horário, segurar E)
-6. Baixar o mordente
-7. Desligar o guincho na caixa
+Ordem revista com Gilney em 07/12/2026 (botoeira primeiro, por ser mais
+seguro: o motor fica disponível antes de se tirar qualquer travamento):
 
-Os passos 5 a 7 seguem a regra de Gilney (mordente só com o freio atuado)
-e o Arte Naval, art. 10.36, itens 16 e 17. Liberar o freio demais no passo 3
-ou atuar o freio fora de 3,5 a 4,5 quartéis conta erro.
+1. Ligar o guincho na caixa das botoeiras, com o freio atuado (E abre a
+   porta, C liga)
+2. Verificar a área livre (E junto ao escovém, por boreste): ninguém na
+   linha da amarra nem junto ao escovém, e mar livre sob a proa
+3. Retirar o cabo stopper da amarra (E)
+4. Retirar o contrapino e o pino trava do mordente (E duas vezes)
+5. Liberar o mordente (E: manopla amarela para baixo)
+6. Abrir a válvula verde da água do escovém (E)
+7. Liberar o freio no volante (segurar C) até os elos começarem a descer
+   devagar, e manter o volante nessa posição (soltar a tecla)
+8. Arriar pela manete (segurar E) até 3 quartéis na água, com a marca do
+   4º quartel (4 elos amarelos) no mordente
+9. Atuar o freio (segurar E no volante), com o guincho ainda ligado
+10. Travar o mordente (C: manopla para cima)
+11. Recolocar o pino trava e o contrapino (C duas vezes)
+12. Passar de novo o cabo stopper na amarra (C)
+13. Fechar a válvula verde (E)
+14. Desligar o guincho na caixa (C)
+
+Um passo fora de ordem não é executado e a caixa de diálogo diz qual ficou
+para trás. Liberar o freio demais no passo 7 conta erro.
+
+#### Quartéis, marcas e ponto de parada (08/12/2026)
+Pedido de Gilney: a manobra passou de 5 para 3 quartéis na água; o quartel
+n é marcado por n elos amarelos (1 elo no 1º, 2 no 2º, 3 no 3º, 4 no 4º);
+a amarra para com a marca do quartel seguinte no mordente, ou seja, 3
+quartéis na água e a marca do 4º presa no mordente.
+
+- Amarra paga no ponto de parada: 4 × 27,5 m menos a amarra entre o
+  mordente e o anete do ferro em cima = 105,25 m. Parar com mais de 2 m
+  antes da marca não é aceito (o passo volta para a manete); parar mais de
+  2 m depois conta erro.
+- Perto da marca (9 m antes) o tempo acelerado cai de 20x para 3x, para
+  dar tempo de soltar a manete e atuar o freio. A etiqueta "Marca do 4º
+  quartel" mostra a distância até o mordente.
+- Corte "Fundo do mar": o navio aparece através da superfície, com as
+  obras vivas em vermelho, e a amarra é contínua do escovém até o ferro.
+  Etiquetas apontam a marca de cada quartel; nesse corte os elos amarelos
+  são desenhados 1,6 vez maiores, para poderem ser contados de longe.
+- Depois de unhar, a amarra estica e em seguida o navio fica portando por
+  ela, com parte da amarra no fundo: assim as três marcas ficam dentro da
+  água.
+- Ferro redesenhado como ferro sem cepo: anete e manilha, haste afilada,
+  cruz com pino de articulação e duas patas. Fundo com areia ondulada,
+  pedras e o sulco do arrasto.
+
+PROVISÓRIO: profundidade de 15 m e fator 3 (escolhidos só para o filame
+dar 3 quartéis: (15 + 12,4) × 3 = 82 m); os 4,75 m de amarra entre o
+mordente e o anete; a tolerância de 2 m; a forma do ferro (não há desenho
+dele nas fontes); o repouso da amarra a 85 % da distância esticada.
+
+#### Cabo stopper
+Nome dado por Gilney em 07/12/2026 (não é "peia de viagem"). Pela foto do
+mordente enviada por ele: cabo de aço com grampos, preso por manilha amarela
+a um olhal na parte de vante da base do mordente, passado por um elo da
+amarra entre o mordente e o escovém. Foto real no botão "Foto real" (tecla
+I) junto ao cabo. PROVISÓRIO, por não constar em nenhuma fonte: a forma
+exata do laço, como ele é aberto (aqui, pela manilha), onde fica guardado
+depois de retirado (aqui, aduchado no convés) e em que ponto exato da
+sequência ele sai e volta.
+
+#### Área livre
+Pedida por Gilney em 07/12/2026, logo depois de ligar a botoeira.
+PROVISÓRIO: o ponto de onde se confere (aqui, junto ao escovém) e a quem se
+informa (aqui, o passadiço).
 
 No mordente, E levanta e C baixa.
 
@@ -214,32 +269,86 @@ pouca folga em relação à bitola do cabo: é nele que o batente bate. Na
 ponta do cabo há um soquete aberto (cone, duas orelhas e pino), como na
 foto.
 
-Dois pontos de manobra: a válvula branca do piso e a manete. Um passo fora
-de ordem não é executado e a caixa mostra o passo que ficou para trás.
+Quatro pontos de manobra: a válvula branca do piso, a manete, a aducha do
+cabo mensageiro e a plataforma do lança-retinida. Um passo fora de ordem
+não é executado e a caixa mostra o passo que ficou para trás.
 
 1. Conectar a mangueira de ar da manete na conexão da válvula branca do
    piso (E, na válvula)
 2. Abrir a válvula branca (C, na válvula)
-3. Pagar o cabo pela manete (segurar E, manete para frente; C recolhe): o
-   soquete desce pela buzina até perto da água e o batente de ferro, mais
-   grosso que o furo do cabeço, topa no cabeço e prende o cabo a bordo
+3. Amarrar a retinida de 3,2 mm do lança-retinida no chicote do cabo
+   mensageiro de seda de 2 pol, que está preso ao soquete (E, na aducha)
+4. Pagar o cabo pela manete (segurar E; C recolhe) até o soquete ficar a
+   1,5 m da linha d'água; o batente topa no cabeço
+5. Pegar o lança-retinida e subir na plataforma junto à borda (E)
+6. Abrir a válvula preta (C, anti-horário), contar até 4 e fechar (E,
+   horário): a antecâmara fica pressurizada
+7. Apontar com o mouse para o convés do AHTS, segurar B (botão preto,
+   polegar esquerdo) e teclar G (gatilho, quatro dedos da mão direita, com
+   a palma apoiada em cima do tubo vermelho)
 
-Depois do batente (ilustração automática, tempo acelerado, corte "AHTS e
-cabo de reboque"): o AHTS se aproxima de popa e pega o soquete; conecta-o,
-com um elo tipo pera, ao soquete do cabo de reboque dele; afasta-se pagando
-o cabo dele e deixa uma catenária de cabo de aço na água; só então começa o
-PULL IN, o reboque de fato.
+#### Lança-retinida (08/12/2026)
+Fontes: catálogo Restech "PLT Pneumatic Line Throwers" (PLT 150: tubo
+125/150, projétil PL T 150 de ponta de borracha, retinida de 3,2 mm em
+caixa de 150 m, ruptura 200 kg, alcance típico 140 m com linha seca e
+limpa; ampola de 200 ou 300 bar para 4 a 6 disparos; recuo forte) e
+descrição e imagens de Gilney: válvula preta, botão preto do polegar
+esquerdo, gatilho dos quatro dedos da mão direita.
+
+- A antecâmara enche enquanto a válvula preta está aberta (cerca de 96 %
+  em 4 s). Fechar cedo dá menos pressão e o projétil cai curto.
+- O gatilho só dispara com a válvula preta fechada, o botão preto apertado
+  e o AHTS em posição.
+- O voo do projétil é calculado: gravidade, arrasto do ar e velocidade de
+  saída proporcional à raiz da pressão. A mira é a direção do olhar; a
+  etiqueta "Elevação" mostra o ângulo. Há recuo no disparo.
+- Acerto: o projétil cai no convés de carga do barco; os marinheiros puxam
+  a retinida e, com ela, o mensageiro, enquanto o barco se aproxima da
+  buzina; puxam o soquete para o convés, conectam com o elo tipo pera,
+  afastam-se pagando o cabo deles e iniciam o PULL IN (corte "AHTS e cabo
+  de reboque", automático).
+- Erro: o projétil cai no mar, conta erro e a caixa diz se foi curto,
+  longo ou ao lado; a retinida é recolhida, o projétil recarregado e a
+  antecâmara precisa ser pressurizada de novo. A ampola dá 6 disparos.
+- Afastar-se da plataforma devolve o aparelho ao suporte.
+- Referência única do aparelho (Gilney, 08/12/2026): a imagem com a
+  unidade de lançamento, o tubo, os dois projéteis e o estojo. É ela que
+  aparece em "Foto real" na plataforma e foi por ela que o modelo 3D foi
+  refeito (ampola com gargalo, colar roscado do tubo, projétil em dois
+  diâmetros com ponta de borracha, cinta prateada, gatilho e ponta preta
+  do punho). As imagens anteriores saíram.
+
+PROVISÓRIO, por não constar nas fontes: posição da plataforma, da aducha
+do mensageiro e da caixa da linha no convés; distância do barco no disparo
+(45 m da buzina); comprimento do mensageiro; velocidade de saída (46 m/s
+com a antecâmara cheia) e arrasto, ajustados para cerca de 140 m de
+alcance; tempo de enchimento; o que se faz quando o disparo erra; o barco
+se aproximar da buzina enquanto recolhe o mensageiro; cabo pago de 12,3 m
+(tirado da altura da buzina no modelo para o soquete ficar a 1,5 m da
+água). Retinida e mensageiro são desenhados mais grossos do que são.
+
+#### Navio e barco nos cortes externos (08/12/2026)
+A pedido de Gilney, com o modelo 3D do Laguna Twin como referência (lido,
+não alterado):
+- Barco: o "Zodiac Star" do Twin (80 x 16 m), com casco amarelo, obras
+  vivas vermelhas, convés de madeira, cargo rail, casario e passadiço a
+  vante, mastro e propulsores azimutais. Acréscimos para o reboque: rolo
+  de popa no lugar do painel de popa e guincho de reboque a ré do casario.
+  O Twin o descreve como PSV; aqui ele faz o papel do AHTS.
+- Navio: casco prolongado até a popa, obras vivas vermelhas em todo o
+  comprimento, módulo de lama, subestrutura, drill floor e torre, convés
+  de risers, casario de máquinas de ré com chaminés, passadiço e helideck.
+  Só volumes, com as medidas dos blocos do Twin (x daqui = x do Twin -
+  190; altura daqui = altura do Twin - 26,8). Guindastes em posição
+  aproximada. Não foram trazidos os detalhes do Twin.
 
 Cortes de câmera (tecla V): cabo fora da buzina, tambor do guincho e AHTS.
 
-Provisório: posição do guincho, do cabeço, da buzina e da válvula no
-castelo; de que lado do tambor fica a manete (no simulador, do lado de
-dentro); distância entre guincho e cabeço; altura do furo; cabo pago até o
-batente (13 m, tirado da altura da buzina sobre a água no modelo);
-velocidades; forma e tamanho do AHTS, distâncias e flecha da catenária; o
-cabo é desenhado mais grosso no corte de longe. Não modelado: fechamento da
-válvula e desconexão da mangueira, tripulação do AHTS, o navio em movimento
-no reboque.
+Provisório (já existente): posição do guincho, do cabeço, da buzina e da
+válvula no castelo; de que lado do tambor fica a manete; distância entre
+guincho e cabeço; altura do furo; velocidades; flecha da catenária. Não
+modelado: fechamento da válvula e desconexão da mangueira, o navio em
+movimento no reboque.
 
 ### Baleeira nº 2 (Deck C, junto ao guincho)
 E inicia a descida pelo convés (MCB); C inicia o abandono em emergência.
@@ -284,24 +393,54 @@ Em 07/12/2026 Gilney enviou 16 imagens limpas, sem marcações, extraídas do
 tour 3D; elas substituíram as anteriores (inclusive as que tinham setas e
 círculos):
 
-- Guincho de âncora: volante, manete, válvula verde e mordente. A caixa
-  das botoeiras continua com o quadro da gravação de 06/12.
+- Guincho de âncora: volante, manete, válvula verde, mordente e caixa das
+  botoeiras.
 - Reboque: guincho com a manete acoplada na lateral, válvula de ar, cabeço
   e buzina. O soquete é imagem de referência, marcada como tal.
 - Balsas: estação de bombordo (com a escada), quina de bombordo, estação de
   boreste (duas vistas, com a escada), quina de boreste, e o detalhe das
   peças (gato, cabo vermelho, alavanca e pino), que aparece em todos os
-  berços.
+  berços. Em todos os berços entra também a foto de bordo da rampa, com
+  a seta azul de Gilney mostrando a rampa descendo para a horizontal
+  (pedido de 07/12/2026; é a única foto com marcação).
 - Escada quebra-peito: a vista da estação com a lona, em cada bordo, mais
   a imagem de catálogo, marcada como referência.
-- Baleeira nº 2, baleeira nº 4 e bote de resgate: uma foto cada. A nº 4 e
-  o bote têm só o botão de foto (ainda não têm simulação).
+- Baleeiras nº 1, 2, 3 e 4 e bote de resgate: uma foto cada. Só a nº 2 tem
+  simulação; as outras e o bote têm apenas o botão de foto.
 
 Para bombordo vieram duas fotos de estação, não três.
 
 A janela da foto mostra só o nome do equipamento e a legenda; a fonte de
 cada imagem não aparece no simulador (pedido de Gilney, 07/12/2026) e fica
 registrada apenas em `src/sim/equip.ts`.
+
+### Mordente da amarra e pino trava
+Descrição e fotos de Gilney (07/12/2026); substitui o mordente anterior.
+
+- Forma (corrigida por Gilney em 07/12/2026): o conjunto gira em torno de
+  um eixo longitudinal, ao lado da amarra. Uma chapa maciça de ferro,
+  atravessada aos elos, desce entre um elo e o seguinte. Do lado direito
+  de quem olha para vante ficam o contrapeso e a manopla amarela; do lado
+  esquerdo, a ponta livre do braço e o pino trava.
+- Sentido: puxar a manopla para baixo (E) levanta a chapa e libera a
+  amarra; empurrar a manopla para cima (C) baixa a chapa e trava o elo.
+- Pino trava: pino de aço comprido, ao longo do navio, por cima da ponta
+  livre do braço, que a impede de subir; um contrapino com corrente segura
+  o pino. Ponto de manobra próprio, do lado esquerdo, com duas ações da
+  mão, uma tecla de cada vez: E retira o contrapino (fica pendurado na
+  corrente) e E de novo puxa o pino para fora; para recolocar, C põe o
+  pino e C de novo põe o contrapino. Fora de ordem, a mão não vai até o
+  pino e o aviso do passo que ficou para trás aparece também na caixa do
+  ponto de manobra, embaixo da tela.
+- Sequência do guincho de âncora, agora com nove passos: ligar; retirar o
+  pino trava; liberar o mordente; liberar o freio; arriar; atuar o freio;
+  travar o mordente; recolocar o pino trava; desligar. Tentar liberar o
+  mordente com o pino no lugar, ou desligar sem recolocar o pino, não é
+  executado e mostra o passo que ficou para trás.
+
+Provisório: medidas e ângulos do mordente; "esquerdo" e "direito" foram
+tomados de quem olha para vante (pino a bombordo, manopla a boreste); o
+sentido em que o pino sai (aqui, para ré); a posição do contrapino.
 
 ### Sentido dos volantes
 Padrão de todo o simulador (Gilney, 07/12/2026): volante girando no sentido
@@ -372,7 +511,60 @@ tripulantes não desviam do executante nem interagem com ele; há um rosto de
 homem e um de mulher, todos com o mesmo tom de pele; proporção entre
 homens e mulheres.
 
+### Menus da tela (08/12/2026)
+Pedido de Gilney: mais cena livre. O padrão passou a ser:
+
+- Faixa fina no topo: manobra, "passo n de N", o último passo feito e a
+  barra de progresso. À direita: locais visitados, Dados, ajuda (?),
+  Painel e Tela limpa.
+- Etiquetas de estado embaixo, à esquerda: local e o estado dos
+  equipamentos da manobra em curso (verde = travado ou seguro, âmbar =
+  liberado ou em uso, vermelho = erros). Amarra, quartéis e fase do ferro
+  só aparecem depois que a amarra começa a descer.
+- Caixa de ação embaixo, no centro: equipamento ao alcance, teclas e o
+  aviso do passo. Aviso de passo certo some em 8 s; o de passo errado fica
+  até o próximo, porque é ele que bloqueia a manobra.
+- Painel completo (lista de passos e estado em texto): recolhido por
+  padrão; abre pela aba na borda direita, pelo botão Painel ou pela tecla
+  Tab. Nas perguntas (baleeira), nas escolhas da balsa e no ponto de
+  manobra da baleeira o painel aparece sempre, porque é nele que se
+  responde.
+- Tela limpa (tecla H): esconde tudo, menos a faixa do passo, a caixa de
+  ação e os cortes de câmera.
+- Ajuda (botão ? ou F1): teclas e o texto de orientação da manobra, que
+  saiu do rodapé do painel. Os dados do cálculo do fundeio (profundidade,
+  borda livre, fator, filame) foram para a janela Dados.
+- Recomeçar (botão na faixa do topo, ao lado do passo, ou tecla N): todos
+  os equipamentos da manobra em curso voltam para a condição de antes de
+  começar, e os erros zeram. Ferro: guincho, freio, área livre, cabo
+  stopper, pino, mordente, válvula e amarra. Reboque: mangueira, válvula e
+  cabo. Balsas: as duas balsas do berço em que se está. Escada: a escada
+  do bordo em que se está. Baleeira (modos 1 e 2): volta ao passo 1.
+- Atualizar o navegador (F5) não leva mais o executante de volta à estação
+  das baleeiras: o local e a direção do olhar são guardados no navegador a
+  cada meio segundo, no andar livre, e retomados ao abrir. A tecla R volta
+  ao ponto inicial e apaga o local guardado. O estado das manobras
+  (equipamentos e passos) não é guardado: depois de atualizar, elas
+  começam do passo 1. Abrir com ?modo= na barra de endereço ignora o local
+  guardado.
+- A barra do WASD some depois de uns 6 s andando; volta ao abrir a ajuda e
+  sempre que o caminho estiver bloqueado.
+
 ## 3. Sons
+Som do disparo do lança-retinida (arquivo enviado por Gilney em
+08/12/2026, embutido no HTML): toca no instante em que o gatilho solta o
+projétil.
+
+Som da água (arquivo enviado por Gilney em 08/12/2026, embutido no HTML):
+toca quando o ferro entra na água, quando a balsa cai na água, quando a
+baleeira toca a água e, mais baixo, quando o projétil da retinida erra e
+cai no mar. O bote de resgate ainda não tem manobra de arriar, então nele
+o som não toca.
+
+Verificação do mar nas balsas (correção de 08/12/2026): o executante fica
+a bordo, por dentro do guarda-corpo, e olha a água por cima do corrimão;
+antes a câmera ficava 0,22 m para fora do costado.
+
 Gravados, enviados por Gilney em 07/12/2026 (convertidos para mono e
 embutidos no HTML; `src/sons.ts`):
 
@@ -403,6 +595,9 @@ equipamentos.
   da boça; manobra do bote de resgate.
 
 ## 5. Dúvidas em aberto
+0. Lança-retinida: a que distância o AHTS fica no disparo? Qual o comprimento do mensageiro de 2 pol? Onde ficam a plataforma, o mensageiro e a caixa da linha? O que se faz quando o disparo erra? O AHTS se aproxima enquanto recolhe o mensageiro?
+0. Fundeio: a profundidade de 15 m e o fator 3 servem para a manobra de 3 quartéis? A marca do 4º quartel deve ficar exatamente no mordente ou entre o mordente e o guincho? O ferro do navio é de que tipo?
+0. Cabo stopper: é aberto pela manilha ou pelos grampos? Onde fica depois de retirado? Sai antes do pino trava, como está aqui? A área livre é conferida de onde, e informada a quem?
 1. Quantos quartéis costuma ser a ordem, e a caixa tem outras botoeiras?
 2. No paiol do Laguna Star a braga é gato de escape ou manilha com pino,
    e fica no teto ou na antepara?

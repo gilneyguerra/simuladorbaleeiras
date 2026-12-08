@@ -35,6 +35,8 @@ const sync = () => { B.i = C.i; B.errs = C.errs; B.done = C.done; B.msg = C.msg;
 const clear = (r: Raft) => Object.assign(r, { i: 0, errs: 0, done: false, msg: '', bad: false, ...T0 })
 /** N: recomeca a balsa atual. */
 export function resetRaft() { clear(C); sync() }
+/** Botao Recomecar: as duas balsas do berco atual voltam para a condicao inicial. */
+export function resetRack() { RAFTS.filter(r => r.x === C.x && r.sb === C.sb).forEach(clear); B.busy = B.ext = false; B.cap = ''; sync() }
 export function resetRafts() { RAFTS.forEach(clear); B.busy = B.ext = false; B.cap = ''; sync() }
 export const PASSOS_BALSA = [
   { k: 'check', t: 'Verificar se há destroços no mar e se o costado está livre' },
@@ -87,8 +89,9 @@ type Cut = { ext: boolean; p?: V3; t: V3; cap: string }
 export function raftCut(): Cut | null {
   const r = C, x = r.x, by = base(r), cut = (ext: boolean, p: V3 | undefined, t: V3, cap: string): Cut => ({ ext, p: p && W(r, p), t: W(r, t), cap })
   let s = since(r.check)
-  // debrucado no guarda-corpo, ao lado do berco: a cabeca passa da borda e o olhar varre a agua junto ao costado
-  if (s >= 0 && s < 4.2) { const cx = x + (x === RACKS[2] ? 1.35 : -1.35); return cut(false, [cx, DECK_B + 1.42, 0.22], [cx + 6 * Math.sin(s * 1.3), WATER_Y, 2.4 + 2.2 * Math.cos(s * 0.9)], 'Debruçado no guarda-corpo: mar e costado conferidos, sem destroços, sem embarcações, sem pessoas na água.') }
+  // debrucado sobre o guarda-corpo, ao lado do berco: o executante fica a bordo, por dentro do guarda-corpo (que esta em
+  // z = -0,2), e o olhar varre a agua junto ao costado por cima do corrimao (correcao de Gilney, 08/12/2026)
+  if (s >= 0 && s < 4.2) { const cx = x + (x === RACKS[2] ? 1.35 : -1.35); return cut(false, [cx, DECK_B + 1.6, -0.3], [cx + 3.5 * Math.sin(s * 1.3), WATER_Y, 7 + 2.5 * Math.cos(s * 0.9)], 'Com os pés no convés, debruçado sobre o guarda-corpo: mar e costado conferidos, sem destroços, sem embarcações, sem pessoas na água.') }
   s = since(r.pin); if (s >= 0 && s < 2.4) return cut(false, [x + 0.75, by + 0.85, RZ - 1.2], [x + 0.12, by + 0.36, RZ - 0.5], 'O pino trava (vermelho, com argola) sai da alavanca.')
   s = since(r.lever); if (s >= 0 && s < 1.2) return cut(false, r.up ? [x + 0.6, by + 0.75, RZ - 1.9] : undefined, [x, by + 0.3, RZ - 0.75], '')
   if (s >= 1.2 && s < 3.6) return cut(false, r.up ? [x + 0.6, by + 0.75, RZ - 1.9] : undefined, [x, by + 0.7, RZ + 0.8], 'A rampa desce para a horizontal.')

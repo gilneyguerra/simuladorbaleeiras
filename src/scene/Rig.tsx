@@ -6,7 +6,7 @@ import { DECK_B, blocked, floorAt, nearestFloor } from '../sim/nav'
 import { A, SEABED, ferro, stepAnchor } from '../sim/anchor'
 import { AX, AZ, LOCKER } from './Bow'
 import { hawseCam } from './Tow'
-import { T as TW, TOW, stepTow, tug } from '../sim/tow'
+import { T as TW, TOW, stepTow, tug, PLT } from '../sim/tow'
 import { WATER_Y } from '../sim/dims'
 import * as sfx from '../sim/sfx'
 import { B as RB, raftCut, stepRaft } from '../sim/raft'
@@ -32,7 +32,7 @@ function cutLook(camera: THREE.Camera, p: THREE.Vector3, d: THREE.Vector3) {
 }
 
 // ---- andar pelos conveses (WASD): pisos e obstaculos em sim/nav.ts ----
-const EYE = 1.7
+const EYE = 1.7, MEMO = 'simulador-baleeiras.local'
 const PMAX = 1.38   // limite do olhar para cima e para baixo, em radianos
 
 /** Avanca a simulacao e leva a camera ao ponto de vista do passo atual, ou ao andar livre. */
@@ -41,7 +41,9 @@ export function Rig() {
   const pos = useRef(new THREE.Vector3(-9.5, 1.7, -7.2)), tgt = useRef(new THREE.Vector3(-1, 3.3, -1.6))
   const lastFrame = useRef<string>('world')
   const free = useRef({ on: false, yaw: 0, pitch: 0, floor: 0, step: '' })
-  ;(window as unknown as { __sim?: unknown }).__sim = { pos: pos.current, free: free.current, info: gl.info, raft: RB, snd: sfx.estado,   // leitura para testes
+  const memo = useRef({ lido: false, t: 0 })
+  ;(window as unknown as { __tow?: unknown }).__tow = { n: TOW.n, plt: PLT.stand, tie: PLT.tie, valve: TOW.valve, lever: TOW.stand }
+  ;(window as unknown as { __sim?: unknown }).__sim = { pos: pos.current, free: free.current, info: gl.info, raft: RB, anc: A, snd: sfx.estado,   // leitura para testes
     // auxilio de teste: leva o executante a um ponto (piso mais proximo de y), olhando na direcao yaw
     tp: (x: number, y: number, z: number, yaw = Math.PI) => { const f = free.current; pos.current.set(x, nearestFloor(x, z, y) + EYE, z); f.on = true; f.step = R.step?.id ?? ''; f.yaw = yaw; f.pitch = -0.25; f.floor = pos.current.y - EYE } }
   useFrame((_, dtRaw) => {
@@ -54,6 +56,15 @@ export function Rig() {
     stepTow(dt)
     stepLadder(dt)
     const st = R.step, cam = st?.cam, f = free.current, k = R.keys
+    // ---- retomada depois de atualizar o navegador: o local e a direcao do olhar ficam guardados no navegador ----
+    if (!memo.current.lido && st) { memo.current.lido = true
+      try { const g = JSON.parse(localStorage.getItem(MEMO) || 'null')
+        if (g && st.kind === 'free' && !new URLSearchParams(location.search).has('modo') && [g.x, g.y, g.z, g.yaw, g.pitch].every(Number.isFinite)) {
+          pos.current.set(g.x, nearestFloor(g.x, g.z, g.y) + EYE, g.z); f.on = true; f.step = st.id; f.yaw = g.yaw; f.pitch = g.pitch; f.floor = pos.current.y - EYE } } catch { /* sem armazenamento: comeca do inicio */ } }
+    memo.current.t += dt
+    if (memo.current.t > 0.5 && !f.on && st?.kind === 'free') { memo.current.t = 0; try { localStorage.removeItem(MEMO) } catch { /* idem */ } }      // de volta ao ponto inicial (tecla R): esquece o local guardado
+    if (memo.current.t > 0.5 && f.on && st?.kind === 'free' && !A.view && !TW.view && !LD.view && LD.desc < 0 && !RB.busy) { memo.current.t = 0
+      try { localStorage.setItem(MEMO, JSON.stringify({ x: +pos.current.x.toFixed(2), y: +f.floor.toFixed(2), z: +pos.current.z.toFixed(2), yaw: +f.yaw.toFixed(3), pitch: +f.pitch.toFixed(3) })) } catch { /* idem */ } }
     // troca de passo, pedido de volta ou passo dentro da baleeira: sai do andar livre
     if (f.on && (!st || st.id !== f.step || R.home || cam?.frame === 'boat')) { f.on = false; tgt.current.copy(pos.current).add(dir) }
     R.home = false
@@ -90,12 +101,12 @@ export function Rig() {
       let cr = 0
       if (M.grip) {
         const gp = M.grip.p(), p = pos.current, dx = gp[0] - p.x, dz = gp[2] - p.z, d = Math.hypot(dx, dz)
-        if (d > 0.56 && d < 3) { const v = Math.min(d - 0.5, 1.8 * dt) / d, nx = p.x + dx * v, nz = p.z + dz * v, h = floorAt(nx, nz, f.floor)
+        if (d > 0.56 && d < 2.2 && !k.w && !k.s && !k.a && !k.d) { const v = Math.min(d - 0.5, 1.8 * dt) / d, nx = p.x + dx * v, nz = p.z + dz * v, h = floorAt(nx, nz, f.floor)
           if (h !== null && !blocked(nx, nz, h, p.x, p.z)) { p.x = nx; p.z = nz; f.floor = h } }
         cr = Math.max(0, Math.min(0.85, EYE - 0.34 - (gp[1] - f.floor) - 0.5))
       }
       M.crouch += (cr - M.crouch) * Math.min(1, dt * 6)
-      pos.current.y += (f.floor + EYE - M.crouch - pos.current.y) * Math.min(1, dt * 10)
+      pos.current.y += (f.floor + EYE + M.lift - M.crouch - pos.current.y) * Math.min(1, dt * 10)
       // passada: as pernas e o balanco da cabeca seguem a distancia realmente andada (uma passada a cada 0,75 m)
       const walked = Math.hypot(pos.current.x - x0, pos.current.z - z0)
       M.blocked = len > 0 && walked < 1e-5
@@ -104,7 +115,8 @@ export function Rig() {
       sfx.walk(walked > 1e-4 ? (k.run ? 2 : 1) : 0)           // som de passos; com Shift, de corrida
       M.walkAmp += ((walked > 1e-4 ? 1 : 0) - M.walkAmp) * Math.min(1, dt * 8)
       M.bob = 0.035 * M.walkAmp * Math.abs(Math.sin(M.walkPhase))
-      dir.set(Math.cos(f.pitch) * fx, Math.sin(f.pitch), Math.cos(f.pitch) * fz)
+      M.yaw = f.yaw; M.pitch = f.pitch
+      dir.set(Math.cos(f.pitch + M.kick) * fx, Math.sin(f.pitch + M.kick), Math.cos(f.pitch + M.kick) * fz)
       const rc = raftCut()
       if (rc) {                    // manobra da balsa: olhar dirigido a peca ou corte externo
         if (rc.p) want.set(...rc.p); else want.copy(pos.current)
@@ -124,8 +136,8 @@ export function Rig() {
       if (A.view) {
         const f = ferro(), [rx, ry] = f.ring
         if (A.view === 1) { const ty = Math.max(ry - 1.6, WATER_Y + 0.5); want.set(AX + 9, ty + 3.5, AZ - 9); dir.set(AX - want.x, ty - want.y, AZ - want.z) }                // costado
-        else if (A.view === 2) { want.set(rx + 7, ry + 2.5 - f.rot * 0.8, AZ - 10); dir.set(rx + 1.2 * f.rot - want.x, ry - 1.7 + f.rot - want.y, AZ - want.z) }       // ferro de perto
-        else if (A.view === 3) { const D = Math.max(f.D, 30); want.set(AX + D * 0.6, SEABED + 13, AZ - 30 - D * 0.75); dir.set(0, -0.03, 1) }                                // fundo do mar
+        else if (A.view === 2) { const k = Math.min(1, f.rot / 1.57); want.set(rx + 7 - 5 * k, ry + 2.5 + 0.4 * k, AZ - 10 + 2.5 * k); dir.set(rx + 1.9 * k - want.x, ry - 1.7 + 1.5 * k - want.y, AZ - want.z) }      // deitado no fundo, o ferro e visto de lado       // ferro de perto
+        else if (A.view === 3) { const D = Math.max(f.D, 30); want.set(AX + D * 0.3, SEABED + 7, AZ - 30 - D * 0.7); dir.set(0, 0.1, 1) }                                // fundo do mar
         else if (A.view === 5) { const h = hawseCam(); want.set(...h.p); dir.set(h.t[0] - h.p[0], h.t[1] - h.p[1], h.t[2] - h.p[2]) }      // dentro do escovem
         else { want.set(LOCKER.x1 - 0.3, LOCKER.y0 + 4.4, LOCKER.z1 - 0.3); dir.set(LOCKER.x0 + 1.2 - want.x, LOCKER.y0 + 3.0 - want.y, LOCKER.z0 + 1.6 - want.z) }      // paiol da amarra
         cutLook(camera, want, dir.normalize()); return

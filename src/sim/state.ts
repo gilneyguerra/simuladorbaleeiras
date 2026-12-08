@@ -1,4 +1,5 @@
 import { BOAT, DAVIT, WATER_Y, WINCH } from './dims'
+import * as sfx from './sfx'
 import type { Step } from './steps'
 
 const D2R = Math.PI / 180
@@ -33,12 +34,15 @@ export const M = {
   px: 0, py: 0, pz: 0,   // posicao do executante no andar livre (py = altura do piso)
   grip: null as Grip | null,   // pega: ponto do equipamento que a mao direita segura
   crouch: 0,       // quanto o executante se abaixa para alcancar uma peca baixa (m)
+  lift: 0,         // altura extra dos olhos (plataforma do lanca-retinida)
+  kick: 0,         // recuo do disparo, somado a inclinacao do olhar (rad)
+  yaw: 0, pitch: 0,   // direcao do olhar no andar livre (referencial do simulador)
 }
 /** Pega com uma mao: p = ponto (referencial do simulador) onde a palma abraca a peca; roll 0 = palma para baixo
  *  (barra horizontal, volante, punho de bola), 1 = polegar para cima (haste vertical); tip = aperta com o indicador. */
 export interface Grip { p: () => [number, number, number]; roll?: number; tip?: boolean; curl?: number }
 export function setGrip(g: Grip | null) { M.grip = g }
-export type Gesture = 'idle' | 'point' | 'reach' | 'pump' | 'both' | 'pull' | 'handle'
+export type Gesture = 'idle' | 'point' | 'reach' | 'pump' | 'both' | 'pull' | 'handle' | 'plt'
 
 // Ligacao com a interface
 export const R: {
@@ -107,5 +111,5 @@ export function stepSim(dt: number) {
   if (st!.goal === 'swing') { goal(); return }
   M.speed = pull === 1 ? WINCH.lowerSlow : pull === 2 ? WINCH.lowerMax : 0
   M.drop += M.speed * dt
-  if (pose().toWater <= 0.001) { M.afloat = true; M.speed = 0; T.lingueta = 1; goal() }
+  if (pose().toWater <= 0.001) { if (!M.afloat) sfx.splash(); M.afloat = true; M.speed = 0; T.lingueta = 1; goal() }
 }

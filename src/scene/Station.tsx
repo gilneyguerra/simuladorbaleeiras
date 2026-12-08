@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { BOAT, DAVIT, WATER_Y } from '../sim/dims'
 import { S, M, pose } from '../sim/state'
 import { Box, Cyl, Rope, RailSeg, Static } from './util'
+import { ShipAft } from './Ship'
 import { Lifeboat } from './Lifeboat'
 import { Route } from './Route'
 import { B4_X, BEAM, BOW_LEN, DECK_A, DECK_B, PASS, RISE, XC, XFB, XS, ZR_IN } from '../sim/nav'
@@ -237,6 +238,7 @@ export function Station() {
       <Box s={[XFB - XC, 34, BEAM - 15.4]} p={[(XFB + XC) / 2, -7, CL]} c="#eceae4" />
       {/* a re do casario: conves abaixo do Deck A; faixa do costado e blocos das quinas sobem ate o Deck A */}
       <Box s={[80 + XC, 24 + DECK_A - RISE, BEAM]} p={[(XC - 80) / 2, (-24 + DECK_A - RISE) / 2, CL]} c="#c9cbc9" rough={0.9} />
+      <ShipAft deckY={DECK_A - RISE} />
       <Box s={[80 + XS, 24 + DECK_A, -ZR_IN]} p={[(XS - 80) / 2, (-24 + DECK_A) / 2, ZR_IN / 2]} c="#d5d7d8" rough={0.85} />
       {[0, 1].map(k => <Box key={k} s={[XC - XS, 24 + DECK_A, 7.7]} p={[(XC + XS) / 2, (-24 + DECK_A) / 2, k ? -BEAM + 3.85 : -3.85]} c="#d5d7d8" rough={0.85} />)}
       <Box s={[XFB + BOW_LEN + 80, 1.4, 0.05]} p={[(XFB + BOW_LEN - 80) / 2 - 20, WATER_Y + 0.5, 0.03]} c="#7a2a20" />

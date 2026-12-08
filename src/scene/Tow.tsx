@@ -3,16 +3,19 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { Box, Cyl } from './util'
 import { DECK_B } from '../sim/nav'
-import { T, TOW, tug } from '../sim/tow'
+import { PLT, T, TOW, muzzle, tug, tugAt } from '../sim/tow'
 import { A } from '../sim/anchor'
 import { M } from '../sim/state'
 import { WATER_Y } from '../sim/dims'
+import { ZOD, ZodiacStar } from './Ship'
 
 // Cabo de reboque de emergencia e lavagem da amarra no escovem. Formas pelas fotos e pela gravacao de
 // Gilney (06 e 07/12/2026), simplificadas; posicoes PROVISORIAS. Ver sim/tow.ts e sim/anchor.ts.
 const B = DECK_B, DARK = '#3b4a5e', WIRE = '#4d5157', FL = '#2f3d50', MOT = '#56667c', GALV = '#c3c7cb'
 const [WX, WZ] = TOW.winch, [VX, VZ] = TOW.valve, [BX, BZ] = TOW.bollard, [LX, LZ] = TOW.lead
 const DY = 0.85, HB = TOW.hy, [PX, PY, PZ] = TOW.pivot, R0 = 0.6, R1 = 0.32, NSEG = 40, HANG = 0.6
+const [SX, SZ] = PLT.stand, [KX, KZ] = PLT.coil, NLN = 28, ROPE = '#ece7d6', LINE = '#ff7a1a'
+const sm = (x: number) => { const u = Math.min(1, Math.max(0, x)); return u * u * (3 - 2 * u) }
 const tmp = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0)
 /** Estica um cilindro de altura 1 entre dois pontos (referencial local; lookAt nao serve dentro do grupo espelhado). */
 function span(m: THREE.Object3D, a: [number, number, number], b: [number, number, number], len = true) {
@@ -25,6 +28,8 @@ export function Tow() {
   const drum = useRef<THREE.Group>(null!), bulk = useRef<THREE.Mesh>(null!), lever = useRef<THREE.Group>(null!), wheel = useRef<THREE.Group>(null!)
   const hose = useRef<THREE.Mesh>(null!), hose2 = useRef<THREE.Mesh>(null!), w1 = useRef<THREE.Mesh>(null!), w2 = useRef<THREE.Mesh>(null!), sock = useRef<THREE.Group>(null!), stop = useRef<THREE.Group>(null!)
   const out = useRef<THREE.InstancedMesh>(null!), boat = useRef<THREE.Group>(null!), pear = useRef<THREE.Group>(null!)
+  const msg = useRef<THREE.InstancedMesh>(null!), lin = useRef<THREE.InstancedMesh>(null!), proj = useRef<THREE.Group>(null!), rest = useRef<THREE.Group>(null!), knot = useRef<THREE.Group>(null!), crew = useRef<THREE.Group>(null!)
+  const qa = useMemo(() => new THREE.Vector3(), []), qb = useMemo(() => new THREE.Vector3(), []), qc = useMemo(() => new THREE.Vector3(), [])
   const o = useMemo(() => new THREE.Object3D(), []), pa = useMemo(() => new THREE.Vector3(), []), pb = useMemo(() => new THREE.Vector3(), []), d = useMemo(() => new THREE.Vector3(), [])
   // cabo acomodado no tambor: perfil ondulado (uma volta ao lado da outra), torneado em uma so malha
   const coil = useMemo(() => { const pts: THREE.Vector2[] = [], n = 14
@@ -44,7 +49,7 @@ export function Tow() {
       stop.current.position.set(a[0] + (b[0] - a[0]) * q * k2, a[1] + (b[1] - a[1]) * q * k2, a[2] + (b[2] - a[2]) * q * k2); span(stop.current, a, b, false) }
     // por fora do costado: pendurado ate perto da agua; com o AHTS, do costado a popa dele, com catenaria
     const g = tug(), len = T.out + HANG, x0 = LX + nx * 0.2, z0 = LZ + nz * 0.2, y0 = B + HB
-    const y1 = WATER_Y + 3.2, sag = Math.max(0, Math.min(30, (g.D - 10) * 0.24)) * (1 - 0.7 * g.pull)
+    const y1 = WATER_Y + ZOD.deck + 0.5, sag = Math.max(0, Math.min(30, (g.D - 10) * 0.24)) * (1 - 0.7 * g.pull)
     const pt = (u: number, v: THREE.Vector3) => {
       const hx = x0 + nx * 0.25, hz = z0 + nz * 0.25, hy = y0 - len * u                                   // pendurado
       if (g.c <= 0) return v.set(hx, hy, hz)
@@ -62,7 +67,40 @@ export function Tow() {
     pear.current.visible = g.c > 0.95
     // AHTS: popa voltada para o navio
     boat.current.visible = g.on
-    if (g.on) { boat.current.position.set(x0 + nx * (g.D + 1.5), WATER_Y + 0.12 * Math.sin(M.time * 0.9), z0 + nz * (g.D + 1.5)); boat.current.rotation.set(0.01 * Math.sin(M.time * 0.7), Math.atan2(-nz, nx), 0) }
+    const [bx, bz] = tugAt(g.D)
+    if (g.on) { boat.current.position.set(bx, WATER_Y + 0.12 * Math.sin(M.time * 0.9), bz); boat.current.rotation.set(0.01 * Math.sin(M.time * 0.7), Math.atan2(-nz, nx), 0) }
+    // ---- mensageiro, retinida e projetil ----
+    // linha generica: n trechos de `a` ate `b`, com flecha `sg` para baixo, sem passar do nivel `chao`
+    const draw = (im: THREE.InstancedMesh, k0: number, n: number, a: THREE.Vector3, b: THREE.Vector3, sg: number, w: number, chao = -1e9) => {
+      for (let i = 0; i < n; i++) { const u0 = i / n, u1 = (i + 1) / n
+        pa.lerpVectors(a, b, u0); pa.y = Math.max(chao, pa.y - sg * 4 * u0 * (1 - u0)); pb.lerpVectors(a, b, u1); pb.y = Math.max(chao, pb.y - sg * 4 * u1 * (1 - u1))
+        d.subVectors(pb, pa); const L = d.length() || 0.001; o.position.copy(pa).addScaledVector(d, 0.5); o.scale.set(w, L, w); o.quaternion.setFromUnitVectors(UP, d.divideScalar(L)); o.updateMatrix(); im.setMatrixAt(k0 + i, o.matrix) } }
+    const hide = (im: THREE.InstancedMesh, k0: number, n: number) => { o.scale.setScalar(0.0001); o.position.set(0, -500, 0); o.updateMatrix(); for (let i = 0; i < n; i++) im.setMatrixAt(k0 + i, o.matrix) }
+    const far = T.view === 3 ? 4 : 1, pj = T.pj, H = NLN / 2
+    const coil: [number, number, number] = [KX, B + 0.32, KZ], rail = qc.set(LX - nx * 0.05 + nz * 1.0, B + 1.25, LZ - nz * 0.05 - nx * 1.0)       // borda-falsa, entre a buzina e a plataforma
+    const land = qb.set(bx + nx * pj.lx - nz * pj.lz, PLT.deckY + 0.15, bz + nz * pj.lx + nx * pj.lz)
+    knot.current.visible = T.tie && g.haul < 0.45
+    // mensageiro: da aducha no conves, pela buzina, ate o soquete; depois do acerto, vai para o AHTS
+    if (g.c >= 0.6) hide(msg.current, 0, NLN)
+    else if (g.haul > 0.45) { const k = sm((g.haul - 0.6) / 0.4); qa.copy(rail).lerp(sock.current.position, k); draw(msg.current, 0, NLN, qa, land, 2 + 6 * (1 - g.haul), far, WATER_Y + 0.05) }
+    else { qa.set(...coil); pb.set(LX - nx * 0.1, B + HB + 0.05, LZ - nz * 0.1); const fair = pb.clone(); draw(msg.current, 0, H, qa, fair, 0.25, 1, B + 0.03); draw(msg.current, H, H, fair, sock.current.position, 0.15, 1) }
+    // retinida: do no no mensageiro ate a caixa da linha; da caixa ao projetil; depois do acerto, da borda ao AHTS
+    const box: [number, number, number] = [SX - nx * 0.15 - nz * 0.75, B + 0.2, SZ - nz * 0.15 + nx * 0.75]
+    if (!T.tie || g.haul > 0.45) hide(lin.current, 0, NLN * 2)
+    else {
+      qa.set(coil[0], coil[1] + 0.1, coil[2]); pa.set(...box); const pbx = pa.clone(); draw(lin.current, 0, 6, qa, pbx, 0.12, 1, B + 0.02)
+      if (pj.on && pj.land === 'deck') { draw(lin.current, 6, NLN - 6, qa, rail, 0.1, 1, B + 0.02); draw(lin.current, NLN, NLN, rail, land, 5 * (1 - g.haul) + 1.5, far, WATER_Y + 0.05) }
+      else if (pj.on) { qa.set(pj.x, pj.y, pj.z); draw(lin.current, 6, NLN - 6, pbx, rail, 0.05, 1); draw(lin.current, NLN, NLN, rail, qa, Math.min(4, pj.far * 0.03), 1, WATER_Y + 0.02) }
+      else if (T.plt && T.loaded) { const m = muzzle(); qa.set(m.p[0] - m.d[0] * 0.25, m.p[1] - m.d[1] * 0.25 - 0.03, m.p[2] - m.d[2] * 0.25); draw(lin.current, 6, NLN - 6, pbx, qa, 0.5, 1, B + 0.02); hide(lin.current, NLN, NLN) }
+      else { qa.set(SX, B + 0.55, SZ); draw(lin.current, 6, NLN - 6, pbx, qa, 0.1, 1, B + 0.02); hide(lin.current, NLN, NLN) }
+    }
+    msg.current.instanceMatrix.needsUpdate = true; lin.current.instanceMatrix.needsUpdate = true
+    // projetil: em voo acompanha a velocidade; no conves do AHTS fica deitado, ate os marinheiros o recolherem
+    proj.current.visible = pj.on && g.haul < 0.3
+    if (proj.current.visible) { if (pj.land === 'deck') { proj.current.position.copy(land); proj.current.quaternion.setFromUnitVectors(UP, tmp.set(nx, 0.05, nz).normalize()) }
+      else { proj.current.position.set(pj.x, pj.y, pj.z); const v = Math.hypot(pj.vx, pj.vy, pj.vz); if (v > 0.1) proj.current.quaternion.setFromUnitVectors(UP, tmp.set(pj.vx / v, pj.vy / v, pj.vz / v)) } }
+    rest.current.visible = !T.plt
+    crew.current.visible = g.on && T.tHit >= 0 && g.c < 1
   })
   return (
     <group>
@@ -130,17 +168,48 @@ export function Tow() {
       <group ref={stop} userData={{ dyn: true }} visible={false}><mesh><cylinderGeometry args={[0.17, 0.17, 0.4, 16]} /><meshStandardMaterial color="#b3261e" /></mesh></group>
       {/* AHTS (ilustracao): casco, casario a vante, conves de popa livre, rolo de popa e guincho de reboque */}
       <group ref={boat} userData={{ dyn: true }} visible={false}>
-        <Box s={[62, 6.5, 15]} p={[32, 0.4, 0]} c="#b7481c" />
-        <Box s={[10, 6.5, 11]} p={[66, 0.6, 0]} r={[0, 0, 0.12]} c="#b7481c" />
-        <Box s={[40, 0.2, 14]} p={[21, 3.72, 0]} c="#3f6b4f" />
-        {[-7.3, 7.3].map(z => <Box key={z} s={[40, 1.1, 0.3]} p={[21, 4.3, z]} c="#b7481c" />)}
-        <Cyl r={0.55} h={13} p={[1.2, 3.6, 0]} rot={[Math.PI / 2, 0, 0]} c="#8b8f93" seg={14} />
-        <Cyl r={1.5} h={5} p={[36, 5.4, 0]} rot={[Math.PI / 2, 0, 0]} c="#2a3038" seg={18} />
-        <Box s={[16, 9, 13.4]} p={[52, 8.2, 0]} c="#f1f0ea" />
-        <Box s={[9, 3, 12.4]} p={[53, 14.2, 0]} c="#f1f0ea" />
-        <Box s={[9.1, 1.2, 12.5]} p={[53, 14.5, 0]} c="#1c2a38" />
-        <Cyl r={0.25} h={7} p={[53, 19, 0]} c="#f1f0ea" seg={8} />
-        {[-3.6, 3.6].map(z => <Cyl key={z} r={0.7} h={5} p={[45, 13.5, z]} c="#2a3038" seg={12} />)}
+        <ZodiacStar />
+        {/* marinheiros do AHTS que assumem a retinida (ilustracao) */}
+        <group ref={crew} visible={false}>
+          {[[6, -1.2], [7.4, 0.9], [9, -0.3]].map(([x, z], k) => <group key={k} position={[x, ZOD.deck + 0.12, z]}>
+            <Cyl r={0.2} h={0.85} p={[0, 0.42, 0]} c="#2d4f8f" seg={8} /><Cyl r={0.23} h={0.62} p={[0, 1.15, 0]} c="#e2541c" seg={8} />
+            <mesh position={[0, 1.62, 0]}><sphereGeometry args={[0.15, 10, 8]} /><meshStandardMaterial color="#c9966b" /></mesh>
+            <mesh position={[0, 1.74, 0]} scale={[1, 0.6, 1]}><sphereGeometry args={[0.18, 10, 8]} /><meshStandardMaterial color="#f2f2ee" /></mesh>
+          </group>)}
+        </group>
+      </group>
+      {/* ---- lanca-retinida: plataforma junto a borda, estojo, caixa da linha e o aparelho no suporte ---- */}
+      <group position={[SX, B, SZ]} rotation={[0, Math.atan2(TOW.n[0], TOW.n[1]), 0]}>
+        <Box s={[1.1, 0.06, 0.95]} p={[0, PLT.lift - 0.03, 0]} c="#6f7780" />
+        {[-0.5, 0.5].map(x => <Box key={x} s={[0.06, PLT.lift - 0.06, 0.9]} p={[x, (PLT.lift - 0.06) / 2, 0]} c="#e0b020" />)}
+        <Box s={[1.1, 0.05, 0.06]} p={[0, PLT.lift, -0.45]} c="#e0b020" /><Box s={[1.1, 0.05, 0.06]} p={[0, PLT.lift, 0.45]} c="#e0b020" />
+        {/* caixa da retinida de 3,2 mm (150 m) e estojo preto do aparelho */}
+        <Box s={[0.34, 0.34, 0.3]} p={[-0.75, 0.17, -0.15]} c="#e8641a" /><Cyl r={0.05} h={0.02} p={[-0.75, 0.35, -0.15]} c="#1a1c1e" seg={10} />
+        <Cyl r={0.1} h={0.95} p={[-0.78, 0.1, 0.75]} rot={[Math.PI / 2, 0, 0]} c="#15181c" seg={14} /><Box s={[0.03, 0.03, 0.34]} p={[-0.78, 0.27, 0.75]} c="#15181c" />{[-0.16, 0.16].map(z => <Box key={z} s={[0.03, 0.09, 0.03]} p={[-0.78, 0.23, 0.75 + z]} c="#15181c" />)}
+        <group ref={rest} userData={{ dyn: true }} position={[0, PLT.lift + 0.22, 0.05]} rotation={[0, 0, 0]}>
+          <Box s={[0.05, 0.2, 0.05]} p={[-0.25, -0.1, 0]} c="#8a939e" /><Box s={[0.05, 0.2, 0.05]} p={[0.3, -0.1, 0]} c="#8a939e" />
+          <Cyl r={0.05} h={0.4} p={[-0.3, 0.05, 0]} rot={[0, 0, Math.PI / 2]} c="#1e6fd8" seg={14} />
+          <mesh position={[-0.5, 0.05, 0]} scale={[0.7, 1, 1]}><sphereGeometry args={[0.05, 12, 8]} /><meshStandardMaterial color="#1e6fd8" /></mesh>
+          <Cyl r={0.048} h={0.2} p={[0, 0.05, 0]} rot={[0, 0, Math.PI / 2]} c="#d0402a" seg={14} />
+          <Cyl r={0.031} h={0.11} p={[0.155, 0.05, 0]} rot={[0, 0, Math.PI / 2]} c="#c8321e" seg={12} />
+          <Cyl r={0.025} h={0.4} p={[0.41, 0.05, 0]} rot={[0, 0, Math.PI / 2]} c="#c8321e" seg={10} />
+          <Cyl r={0.03} h={0.17} p={[0.735, 0.05, 0]} rot={[0, 0, Math.PI / 2]} c="#f6f6f2" seg={10} />
+          <mesh position={[0.855, 0.05, 0]} rotation={[0, 0, -Math.PI / 2]}><coneGeometry args={[0.031, 0.07, 10]} /><meshStandardMaterial color="#15181c" /></mesh>
+          <Cyl r={0.014} h={0.47} p={[-0.005, 0.15, 0]} rot={[0, 0, Math.PI / 2]} c="#d0402a" seg={8} />
+          <Cyl r={0.012} h={0.035} p={[0.245, 0.15, 0]} rot={[0, 0, Math.PI / 2]} c="#15181c" seg={8} />
+          <Box s={[0.028, 0.12, 0.012]} p={[0.13, 0.1, 0]} c="#c9cdd1" />
+          <Cyl r={0.022} h={0.024} p={[-0.11, 0.05, 0.058]} rot={[Math.PI / 2, 0, 0]} c="#15181c" seg={7} />
+        </group>
+      </group>
+      {/* aducha do cabo mensageiro de seda de 2 pol e o no da retinida no chicote */}
+      {[0, 1, 2].map(k => <mesh key={k} position={[KX, B + 0.05 + k * 0.1, KZ]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.34 - k * 0.03, 0.05, 8, 20]} /><meshStandardMaterial color={ROPE} roughness={0.95} /></mesh>)}
+      <group ref={knot} userData={{ dyn: true }} visible={false} position={[KX, B + 0.42, KZ]}><mesh><sphereGeometry args={[0.07, 10, 8]} /><meshStandardMaterial color={LINE} roughness={0.8} /></mesh></group>
+      <instancedMesh ref={msg} args={[undefined, undefined, NLN]} frustumCulled={false}><cylinderGeometry args={[0.026, 0.026, 1, 6]} /><meshStandardMaterial color={ROPE} roughness={0.95} /></instancedMesh>
+      <instancedMesh ref={lin} args={[undefined, undefined, NLN * 2]} frustumCulled={false}><cylinderGeometry args={[0.009, 0.009, 1, 5]} /><meshStandardMaterial color={LINE} roughness={0.7} emissive={LINE} emissiveIntensity={0.25} /></instancedMesh>
+      <group ref={proj} userData={{ dyn: true }} visible={false}>
+        <mesh position={[0, -0.2, 0]}><cylinderGeometry args={[0.021, 0.021, 0.3, 10]} /><meshStandardMaterial color="#f6f6f2" /></mesh>
+        <mesh position={[0, 0.03, 0]}><cylinderGeometry args={[0.03, 0.03, 0.17, 10]} /><meshStandardMaterial color="#f6f6f2" /></mesh>
+        <mesh position={[0, 0.15, 0]}><coneGeometry args={[0.031, 0.07, 10]} /><meshStandardMaterial color="#15181c" /></mesh>
       </group>
     </group>
   )

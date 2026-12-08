@@ -68,10 +68,22 @@ export function clank(vol = 0.5) { burst(1500 + Math.random() * 1400, 9, 0.16, v
 export function hum(level: number) { if (ctx && humG) humG.gain.setTargetAtTime(level * 0.07, ctx.currentTime, 0.12) }
 /** Ronco continuo da amarra correndo (0 a 1). */
 export function run(level: number) { if (ctx && runG) runG.gain.setTargetAtTime(level * 0.3, ctx.currentTime, 0.1) }
-export function splash() { burst(500, 0.4, 1.6, 0.6, 'lowpass'); setTimeout(() => burst(1800, 0.5, 1.1, 0.25), 120) }
+let nTiro = 0
+/** Disparo do lanca-retinida: som gravado enviado por Gilney em 08/12/2026; sem ele, sopro e estalo sintetizados. */
+export function shot() {
+  if (ctx && buf.disparo) { nTiro++; const s = ctx.createBufferSource(); s.buffer = buf.disparo; s.connect(ctx.destination); s.start(); return }
+  hiss(1); clunk()
+}
+let nAgua = 0      // quantas vezes o som gravado da agua tocou (leitura para testes)
+/** Contato com a agua: som gravado enviado por Gilney em 08/12/2026 (ferro, balsa, baleeira, projetil da retinida).
+ *  Sem o arquivo carregado, cai no ruido sintetizado de antes. */
+export function splash(v = 1) {
+  if (ctx && buf.agua) { nAgua++; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf.agua; g.gain.value = v; s.connect(g).connect(ctx.destination); s.start(); return }
+  burst(500, 0.4, 1.6, 0.6 * v, 'lowpass'); setTimeout(() => burst(1800, 0.5, 1.1, 0.25 * v), 120)
+}
 export function hiss(dur = 3) { burst(5200, 0.7, dur, 0.22, 'highpass') }
 export function clunk() { burst(240, 3, 0.25, 0.6); burst(2400, 8, 0.07, 0.3) }
 export function buzz() { burst(140, 6, 0.3, 0.35) }
 
 /** Leitura para testes: sons gravados carregados e volume atual de cada voz. */
-export const estado = () => ({ prontos: Object.keys(buf), vozes: Object.fromEntries(Object.entries(voz).map(([k, v]) => [k, v.src ? Number(v.g.gain.value.toFixed(2)) : -1])) })
+export const estado = () => ({ agua: nAgua, tiro: nTiro, prontos: Object.keys(buf), vozes: Object.fromEntries(Object.entries(voz).map(([k, v]) => [k, v.src ? Number(v.g.gain.value.toFixed(2)) : -1])) })

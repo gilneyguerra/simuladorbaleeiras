@@ -51,7 +51,10 @@ export const BOW = {
   wheel: [17.1, -21.35] as [number, number], // volante do freio
   lever: [18.9, -24.75] as [number, number], // manete de pagar e recolher
   box: [21.2, -26.3] as [number, number],    // caixa das botoeiras, em coluna
-  handle: [22.3, -22.1] as [number, number], // alavanca do mordente
+  handle: [22.6, -BEAM / 2 - 1.51 - 2.15] as [number, number], // manopla amarela do mordente: lado direito de quem olha para vante (boreste)
+  area: [24.75, -BEAM / 2 - 1.51 - 1.0] as [number, number],   // ponto de onde se confere a área livre: junto ao escovem, por boreste
+  cable: [23.75, -BEAM / 2 - 1.51 + 1.75] as [number, number],  // cabo stopper: entre o mordente e o escovem, lado de bombordo
+  pin: [22.6, -BEAM / 2 - 1.51 + 1.45] as [number, number],    // pino trava do mordente: lado esquerdo (bombordo)
   wash: [16.3, -24.9] as [number, number],   // valvula verde da lavagem do escovem (posicao aproximada da gravacao)
 }
 /** Meia-boca do castelo de proa na posicao x (forma aproximada, afilando ate o bico). */
@@ -149,7 +152,7 @@ const BLOCKS: Block[] = [
   [-80, XS, ZR_IN, 0, DECK_U - 0.5, DECK_U + 0.6],   // costado sob o conves do bote, visto do Upper Deck
   // castelo de proa
   [BOW.wx - 1.5, BOW.wx + 1.5, BOW.wz - 1.55, BOW.wz + 1.0, B - 0.5, B + 0.6],     // guincho de ancora
-  [BOW.stopX - 0.8, BOW.stopX + 0.8, BOW.wz - 0.1, BOW.wz + 1.1, B - 0.5, B + 0.6], // mordente
+  [BOW.stopX - 0.7, BOW.stopX + 0.7, BOW.wz - 1.7, BOW.wz + 0.9, B - 0.5, B + 0.6], // mordente
   [BOW.hawseX - 0.8, BOW.hawseX + 0.8, BOW.wz - 0.3, BOW.wz + 1.3, B - 0.5, B + 0.6], // escovem com guarda-corpo
   around(BOW.wheel, 0.12), around(BOW.box, 0.25),
   around(BOW.wash, 0.18), around([18.7, -16.7], 0.12),
