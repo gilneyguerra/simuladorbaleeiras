@@ -1,7 +1,7 @@
 // Equipamentos com simulacao: realce quando o executante chega perto e botao "Foto real" com a foto de bordo.
 // Fotos: prints e gravacoes do tour 3D do Laguna Star (Matterport) e fotos de bordo enviados por Gilney em
 // 06 e 07/12/2026. Em 07/12/2026 Gilney enviou imagens limpas, sem marcacoes, extraidas do tour; elas substituem as anteriores.
-import { B4_X, BOAT_HP, BOAT_ST, BOW, DECK_A, DECK_B, mz } from './nav'
+import { B4_X, BOAT_HP, BOAT_ST, BOW, DECK_A, DECK_B, mz, NAV, BRF, UP, BEAM, HACC, HL, PAT, ARMARIOS, PLATS, PROA } from './nav'
 import { RACKS, RZ, wz, RAFTS } from './raft'
 import { LADX, lz } from './ladder'
 import { PLT, TOW } from './tow'
@@ -20,6 +20,19 @@ export const EQUIP: Equip[] = [
   { id: 'a-wash', nome: 'Válvula verde de lavagem do escovém', deck: DECK_B, c: BOW.wash, r: 0.4, h: 0.75, tag: 1.05, hl: true, fotos: [{ k: 'wash', leg: 'Válvula verde no convés, junto ao redutor do guincho de âncora.', src: T7 }] },
   { id: 't-winch', nome: 'Guincho do cabo de reboque de emergência', deck: DECK_B, c: [TOW.winch[0], TOW.winch[1] - 0.25], r: 1.15, h: 1.6, tag: 1.95, hl: true, fotos: [{ k: 'towwinch', leg: 'Tambor com o cabo de aço e, acoplados na lateral, o motor pneumático com a manete e a mangueira de ar.', src: T7 }] },
   { id: 't-valve', nome: 'Válvula de ar do guincho de reboque', deck: DECK_B, c: TOW.valve, r: 0.35, h: 0.7, tag: 1.0, hl: true, fotos: [{ k: 'towvalve', leg: 'Válvula de ar no piso, junto à coluna, que alimenta o guincho de reboque de emergência.', src: T7 }] },
+  // conveses de cima
+  { id: 'u-cat', nome: 'Passarela do Deck E para o Pipe Deck', deck: 6.6, c: [-21.5, -6.8], r: 0.9, h: 1.1, tag: 1.6, hl: false, fotos: [{ k: 'upCat', leg: 'Passarela entre o Pipe Deck e o casario, vista do Pipe Deck; ao fundo, a face de ré do casario e as escadas dos dois bordos.', src: 'Imagem do tour enviada por Gilney em 08/12/2026' }, { k: 'upRe', leg: 'Face de ré do casario, com as escadas, vista do Pipe Deck.', src: 'Imagem do tour enviada por Gilney em 08/12/2026' }] },
+  { id: 'u-lift', nome: 'Casa de máquinas do elevador', deck: NAV, c: [UP.lift[0] - 0.4, -BEAM / 2 + 0.8], r: 0.8, h: 2, tag: 2.2, hl: false, fotos: [{ k: 'upLift', leg: 'Casa de máquinas do elevador, com a escada de marinheiro.', src: 'Imagem do tour enviada por Gilney em 08/12/2026' }, { k: 'upH2s', leg: 'Armário verde de H2S e radomes.', src: 'Imagem do tour enviada por Gilney em 08/12/2026' }] },
+  { id: 'u-pass', nome: 'Passadiço (NAV DECK)', deck: NAV, c: [UP.house[1] + 0.9, -BEAM / 2], r: 1.2, h: 2, tag: 2.2, hl: false, fotos: [{ k: 'upPass2', leg: 'Frente do passadiço.', src: 'Imagem do tour enviada por Gilney em 08/12/2026' }, { k: 'upPass', leg: 'Asa do passadiço, com hidrante de incêndio e radomes.', src: 'Imagem do tour enviada por Gilney em 08/12/2026' }] },
+  { id: 'u-brf', nome: 'Sala de briefing do helideck (embarque e desembarque)', deck: BRF, c: [UP.room[0] - 0.5, -BEAM / 2], r: 1, h: 2, tag: 2.3, hl: false, fotos: [{ k: 'upBrf', leg: 'Placa da sala de embarque e desembarque e a escada de acesso.', src: 'Imagem do tour enviada por Gilney em 08/12/2026' }] },
+  { id: 'u-heli', nome: 'Helideck', deck: BRF, c: [UP.house[1] - 1.2, -BEAM / 2], r: 1.2, h: 1.5, tag: 2.2, hl: false, fotos: [{ k: 'upHeli', leg: 'Helideck com a rede de proteção, as escadas dos dois bordos e os canhões.', src: 'Imagem do tour enviada por Gilney em 08/12/2026' }, { k: 'upHeli2', leg: 'Helideck visto do outro bordo.', src: 'Imagem do tour enviada por Gilney em 08/12/2026' }] },
+  { id: 'u-foam', nome: 'Caixa de botoeiras dos canhões do helideck', deck: HL, c: HACC(-1).at(...PAT.box), r: 0.4, h: 1.7, tag: 1.95, hl: true, fotos: [{ k: 'upCaixa', leg: 'Caixa de partida dos canhões (boreste): um botão ABRE e um FECHA por canhão.', src: 'Imagem do tour enviada por Gilney em 08/12/2026' }, { k: 'upEspuma', leg: 'Canhão, tanque e cabine de hidrante de espuma nº 14.', src: 'Imagem do tour enviada por Gilney em 08/12/2026' }] },
+  // realce azul em todo equipamento com interacao (Gilney, 09/12/2026): a caixa de partida de bombordo e os armarios das
+  // palamentas tambem acendem. Regra: equipamento novo com interacao entra aqui com hl: true.
+  { id: 'u-foam-bb', nome: 'Caixa de botoeiras dos canhões do helideck (bombordo)', deck: HL, c: HACC(1).at(...PAT.box), r: 0.4, h: 1.7, tag: 1.95, hl: true, fotos: [] },
+  { id: 'u-foam-proa', nome: 'Caixa de botoeiras dos canhões do helideck (proa)', deck: HL, c: PROA.at(...PROA.box), r: 0.4, h: 1.7, tag: 1.95, hl: true, fotos: [] },
+  ...PLATS.map((q, i): Equip => ({ id: `u-mon-${i}`, nome: `Manopla do canhão de ${['proa', 'boreste', 'bombordo'][i]}`, deck: HL, c: q.c, r: 0.7, h: 1.4, tag: 1.7, hl: true, fotos: [] })),
+  ...ARMARIOS.map((c, i): Equip => ({ id: `u-arm-${i ? 'be' : 'bb'}`, nome: `Armário das palamentas de combate a incêndio (${i ? 'boreste' : 'bombordo'})`, deck: BRF, c, r: 0.95, h: 2.05, tag: 2.3, hl: true, fotos: [] })),
   { id: 't-plt', nome: 'Lança-retinida pneumático (projétil PL T 150)', deck: DECK_B, c: PLT.stand, r: 0.85, h: 0.9, tag: 1.35, hl: true, fotos: [
     { k: 'plt', leg: 'Lança-retinida: unidade de lançamento (ampola azul, válvula preta, corpo vermelho, punho superior com o gatilho atrás e o botão preto na ponta da frente), tubo de lançamento, dois projéteis de ponta de borracha e o estojo.', src: 'Imagem de referência enviada por Gilney em 08/12/2026' }] },
   { id: 't-bitt', nome: 'Cabeço e buzina do cabo de reboque', deck: DECK_B, c: TOW.bollard, r: 0.5, h: 1.4, tag: 1.75, hl: false, fotos: [

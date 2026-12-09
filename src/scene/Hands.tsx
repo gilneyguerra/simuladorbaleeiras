@@ -1,3 +1,4 @@
+import { BP } from '../sim/dims'
 import { useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -7,6 +8,7 @@ import { T as TW } from '../sim/tow'
 import { L as LD } from '../sim/ladder'
 import { B as RB } from '../sim/raft'
 import { M, R, pose, type Grip } from '../sim/state'
+import { G as FG } from '../sim/fire'
 import { Box, Cyl } from './util'
 
 interface HP { p: [number, number, number]; r: [number, number, number]; curl: number; index?: boolean }
@@ -52,6 +54,16 @@ function target(s: number, t: number): HP {
 const mat = (color: string, roughness: number, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness })
 const FAB = mat('#4b5142', 0.92), SEAM = mat('#373c31', 0.95), PADM = mat('#bccb33', 0.55), GRIP = mat('#2a2d28', 0.8)
 const CUFF = mat('#17191b', 0.9), SLEEVE = mat('#e2541c', 0.9), FOLD = mat('#c94a18', 0.9), REFL = mat('#d9dcdc', 0.35, 0.3)
+// roupa de bombeiro em primeira pessoa (Gilney, 09/12/2026): com as luvas vestidas, luva preta com reforcos amarelo-couro;
+// com o sobretudo, manga azul-marinho com faixa refletiva amarela. Indices em PECAS (fire.ts): capa 2, luva 6.
+const COR0 = [FAB, SEAM, PADM, GRIP, CUFF, SLEEVE, FOLD, REFL].map(m => m.color.clone())
+const COR_LUVA = ['#18191b', '#0e0f10', '#e3b04a', '#c9963c', '#18191b'].map(c => new THREE.Color(c))
+const COR_CAPA = ['#1b2236', '#151b2b', '#e9f02a'].map(c => new THREE.Color(c))
+function vesteMaos() {
+  const luva = FG.on[6], capa = FG.on[2];
+  [FAB, SEAM, PADM, GRIP, CUFF].forEach((m, i) => m.color.copy(luva ? COR_LUVA[i] : COR0[i]));
+  [SLEEVE, FOLD, REFL].forEach((m, i) => m.color.copy(capa ? COR_CAPA[i] : COR0[5 + i]))
+}
 const rbox = (w: number, h: number, d: number, r: number) => new RoundedBoxGeometry(w, h, d, 3, r)
 
 // dedos: indicador, medio, anelar, minimo. x e z da articulacao na palma, abertura, comprimento relativo e raio
@@ -67,7 +79,7 @@ const PH = [0.04, 0.026, 0.022]      // comprimento das falanges do dedo medio
 const SH = new THREE.Vector3(0.21, -0.34, 0.12), REACH = 0.84           // ombro direito (espaco da camera) e alcance do braco
 const GC = new THREE.Vector3(0.002, -0.036, -0.042)                 // centro da pega: sob a palma, junto a base dos dedos
 const TIP = new THREE.Vector3(-0.0335, -0.004, -0.135)              // ponta do indicador esticado
-const HANDLE = { f: 'boat' as const, p: [-3.12, 2.82, 0.02] as [number, number, number] }   // punho do cabo de acionamento remoto, dentro da baleeira
+const HANDLE = { f: 'boat' as const, p: [BP.handle[0], BP.handle[1] + 0.1, BP.handle[2]] as [number, number, number] }   // punho do cabo de acionamento remoto, dentro da baleeira
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), fw = new THREE.Vector3(), rt = new THREE.Vector3(), sh = new THREE.Vector3(), xc = new THREE.Vector3(), yc = new THREE.Vector3(), zc = new THREE.Vector3()
 const qi = new THREE.Quaternion(), qr = new THREE.Quaternion(), mb = new THREE.Matrix4(), ZAX = new THREE.Vector3(0, 0, 1), YAX = new THREE.Vector3(0, 1, 0), eu = new THREE.Euler()
 const gq: Grip = { p: () => [0, 0, 0] }
@@ -125,6 +137,7 @@ function Hand({ side }: { side: 1 | -1 }) {
   const idx = useRef(0)
   const geo = useMemo(() => ({ palm: rbox(0.094, 0.034, 0.104, 0.0155), grip: rbox(0.078, 0.01, 0.086, 0.005), rib: rbox(0.0145, 0.008, 0.046, 0.0038), strap: rbox(0.062, 0.008, 0.022, 0.0035), tab: rbox(0.016, 0.009, 0.024, 0.003) }), [])
   useFrame((_, dt) => {
+    vesteMaos()
     const grip = gripNow(), c = cur.current, a = Math.min(1, dt * 9)
     let curl: number, index = false
     if (grip && side > 0) {
@@ -210,7 +223,7 @@ export function Hands() {
   const plt = useRef<THREE.Group>(null!), pjm = useRef<THREE.Group>(null!), knob = useRef<THREE.Group>(null!), trg = useRef<THREE.Group>(null!), btn = useRef<THREE.Group>(null!)
   const { camera } = useThree()
   useFrame(() => {
-    rig.current.visible = !A.view && !TW.view && !LD.view && LD.desc < 0 && !RB.ext
+    rig.current.visible = !A.view && !TW.view && !LD.view && LD.desc < 0 && !RB.ext && M.tpK < 0.5
     rig.current.position.copy(camera.position); rig.current.quaternion.copy(camera.quaternion)
     const w = wire.current
     w.visible = M.gesture === 'pull'

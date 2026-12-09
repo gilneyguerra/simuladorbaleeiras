@@ -26,8 +26,9 @@ export function ShipAft({ deckY }: { deckY: number }) {
       {/* casco de -80 ate a popa: costado cinza e obras vivas vermelhas; obras vivas tambem sob o trecho que ja existia */}
       <Box s={[X1 - X0, deckY - (WATER_Y + 0.5), BEAM]} p={[(X0 + X1) / 2, (deckY + WATER_Y + 0.5) / 2, CL]} c={GREY} rough={0.9} />
       <Box s={[XFB - X0, WATER_Y + 0.5 - K, BEAM + 0.08]} p={[(XFB + X0) / 2, (WATER_Y + 0.5 + K) / 2, CL]} c={RED} rough={0.85} />
-      {/* modulo de lama e bombas, logo a re do casario */}
-      <Box s={[37, ty(36) - deckY, 30]} p={[-41.5, (ty(36) + deckY) / 2, CL]} c="#dfe3e6" rough={0.9} />
+      {/* bloco do Pipe Deck, a re do casario (os tubos e as passarelas estao em Upper.tsx) */}
+      <Box s={[35.9, 6.6 - 0.06 - deckY, 37.44]} p={[-53.85, (6.6 - 0.06 + deckY) / 2, CL]} c="#dfe3e6" rough={0.9} />
+      <Box s={[8.9, 6.6 - 0.06 - deckY, 31.12]} p={[-31.45, (6.6 - 0.06 + deckY) / 2, CL + 3.16]} c="#dfe3e6" rough={0.9} />
       {/* subestrutura, drill floor e cabine do sondador */}
       {[86, 118].map(x => [-13, 13].map(z => <Box key={`${x}${z}`} s={[0.9, ty(36.5) - deckY, 0.9]} p={[tx(x), (ty(36.5) + deckY) / 2, CL + z]} c={STEEL} />))}
       {bx(86, 118, 14, 36.5, 37.5, '#6b737a')}
@@ -45,17 +46,11 @@ export function ShipAft({ deckY }: { deckY: number }) {
       {bx(30, 42, 10, 26, 39, '#dfe3e6')}
       {[-5, 5].map(z => <Cyl key={z} r={1.3} h={5} p={[tx(33), ty(41.5), CL + z]} c="#2a3038" seg={14} />)}
       {/* guindastes de conves (posicao aproximada): pedestal, casa e lanca */}
-      {[[150, 1], [150, -1], [80, 1], [80, -1]].map(([x, s]) => <group key={`${x}${s}`} position={[tx(x), deckY, CL + s * 18.5]}>
+      {[[80, 1], [80, -1]].map(([x, s]) => <group key={`${x}${s}`} position={[tx(x), deckY, CL + s * 18.5]}>
         <Cyl r={2} h={ty(42) - deckY} p={[0, (ty(42) - deckY) / 2, 0]} c={WHITE} seg={16} />
         <Box s={[5, 4, 4.4]} p={[0, ty(42) - deckY + 2, 0]} c={YEL} />
         <Box s={[38, 1.4, 1.4]} p={[-17, ty(42) - deckY + 9, 0]} r={[0, 0, -0.32]} c={YEL} />
       </group>)}
-      {/* passadico sobre o casario e helideck em balanco sobre a proa */}
-      {bx(181, 198.6, 19, 36.8, 41.2, '#e9edf0')}
-      {bx(198.55, 198.8, 18, 38.2, 40.2, '#18304a')}
-      <mesh position={[tx(208), ty(42.7), CL]} rotation={[0, Math.PI / 8, 0]}><cylinderGeometry args={[14, 14, 0.7, 8]} /><meshStandardMaterial color="#2f8f57" roughness={0.9} /></mesh>
-      <mesh position={[tx(208), ty(43.1), CL]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[7.5, 8.6, 40]} /><meshBasicMaterial color="#f2d21b" side={THREE.DoubleSide} /></mesh>
-      {[-10, 10].map(z => <Box key={z} s={[14, 0.5, 0.5]} p={[tx(204.5), ty(39.6), CL + z]} r={[0, 0, 0.42]} c={WHITE} />)}
     </group>
   )
 }

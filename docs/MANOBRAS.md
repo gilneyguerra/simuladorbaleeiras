@@ -547,8 +547,79 @@ Pedido de Gilney: mais cena livre. O padrão passou a ser:
   (equipamentos e passos) não é guardado: depois de atualizar, elas
   começam do passo 1. Abrir com ?modo= na barra de endereço ignora o local
   guardado.
+- Visão do executante (tecla T ou botão na faixa do topo; a escolha fica
+  guardada no navegador): primeira pessoa, só com as mãos, ou terceira
+  pessoa, com a câmera atrás e acima do executante. Na terceira pessoa
+  aparece o mesmo boneco dos tripulantes: anda e corre (Shift) conforme o
+  deslocamento, agacha o quanto a câmera desce na primeira pessoa, leva a
+  mão à peça que está sendo pega e segura o lança-retinida. A troca é
+  gradual (cerca de um terço de segundo) e a câmera encurta a distância
+  para não entrar em anteparas. Vale no andar livre; dentro da baleeira,
+  nos cortes de câmera, na escada e nas perguntas dos modos 1 e 2 a visão
+  é a de sempre. PROVISÓRIO: distância (4,2 m) e altura da câmera; na
+  terceira pessoa o centro da tela fica uns 11 graus abaixo da linha do
+  olhar, para o boneco aparecer inteiro.
+- Tela cheia: entra sozinha no primeiro clique na página (o navegador não
+  deixa entrar antes de um clique) e pelo botão "Tela cheia"; F11 faz o
+  mesmo. Desligar pelo botão fica guardado. Esc sai da tela cheia.
+- Janela própria: o arquivo "Abrir Simulador.bat", na mesma pasta, abre o
+  simulador em janela de aplicativo do Chrome (ou do Edge), sem abas,
+  barra de endereço nem favoritos, já em tela cheia. Abrir o .html com
+  dois cliques continua abrindo como aba: uma página não consegue mudar
+  isso sozinha.
+- A lista de locais visitados e o contador "Locais n de 12" saíram (pedido
+  de Gilney, 08/12/2026): a localização atual aparece só na etiqueta do
+  canto inferior esquerdo. Andando pelo navio, fora de uma manobra, não há
+  painel lateral para abrir.
 - A barra do WASD some depois de uns 6 s andando; volta ao abrir a ajuda e
   sempre que o caminho estiver bloqueado.
+
+### Conveses de cima: Deck E, Pipe Deck, NAV DECK, sala de briefing e helideck (08/12/2026)
+Fonte: descrição de Gilney e 14 imagens do tour do Laguna Star.
+
+Caminhos (todos andáveis, com guarda-corpos):
+- Deck D para o Deck E e Deck E para o NAV DECK: escadas dos dois bordos
+  (a torre de escadas que já existia; o nível de cima, antes chamado
+  "convés do passadiço", passou a se chamar NAV DECK).
+- Deck E para o Pipe Deck: duas passarelas, uma por bombordo e uma por
+  boreste, na continuação da rota de fuga lateral, com degraus de descida
+  no fim. O bloco a ré do casario passou a ser o Pipe Deck, com
+  estaleiros de tubos e contêineres.
+- NAV DECK: teto do casario com as varandas dos dois bordos, o passadiço
+  (casa com a faixa de janelas), a casa de máquinas do elevador com
+  escada de marinheiro, armário verde de H2S, hidrantes, linhas laranja
+  do piso e o guindaste de ré.
+- NAV DECK para o convés da sala de briefing: duas escadas a ré, uma por
+  bordo.
+- Convés da sala de briefing: a sala de embarque e desembarque (com a
+  placa), mastro e radomes. A sala não é aberta por dentro.
+- Convés da sala de briefing para o helideck: duas escadas a vante, uma
+  por bordo.
+- Helideck: octógono verde com o círculo e o H, rede de proteção e
+  treliça de apoio.
+
+Canhões de combate a incêndio do helideck: três, na proa, a boreste e a
+bombordo do helideck. Operados pela caixa de botoeiras ("FOAM MONITORS
+STARTER BOX"), ao pé das escadas do helideck: teclas 1, 2 e 3 escolhem o
+canhão (proa, boreste, bombordo); E é o botão ABRE (abre o canhão e começa
+o combate com água); C é o botão FECHA (interrompe o bombeio). As
+etiquetas embaixo mostram o estado dos três.
+
+"Foto real" nesses pontos: passarela e face de ré do casario, casa de
+máquinas do elevador e armário de H2S, passadiço, sala de briefing,
+helideck e caixa de botoeiras (com a cabine de hidrante de espuma). As
+imagens são as do tour, recortadas para tirar os comandos do visualizador.
+
+PROVISÓRIO, por ter sido tirado das imagens a olho, sem cota: todas as
+medidas e posições desses conveses; a altura entre eles (3,3 m; 2,8 m até
+o helideck); o Pipe Deck 1 m abaixo do Deck E; o tamanho do helideck (23 m
+entre faces); em que convés ficam a casa de máquinas do elevador e o
+armário de H2S (postos no NAV DECK); onde ficam as caixas de botoeiras
+(uma por bordo, ao pé das escadas do helideck); a ordem das fileiras da
+caixa (a etiqueta de cima está ilegível na foto: tomada como PROA);
+alcance e forma do jato. Não modelado: interiores (passadiço, sala de
+briefing), os lances de escada da face de ré acima do NAV DECK que
+aparecem nas imagens, a ponte rolante amarela, o som do jato.
 
 ## 3. Sons
 Som do disparo do lança-retinida (arquivo enviado por Gilney em
@@ -595,6 +666,7 @@ equipamentos.
   da boça; manobra do bote de resgate.
 
 ## 5. Dúvidas em aberto
+0. Conveses de cima: as caixas de botoeiras dos canhões ficam onde? A fileira de cima da caixa é a do canhão de proa? A casa de máquinas do elevador e o armário de H2S ficam no NAV DECK ou no convés da sala de briefing? O Pipe Deck fica abaixo do Deck E, como nas imagens parece?
 0. Lança-retinida: a que distância o AHTS fica no disparo? Qual o comprimento do mensageiro de 2 pol? Onde ficam a plataforma, o mensageiro e a caixa da linha? O que se faz quando o disparo erra? O AHTS se aproxima enquanto recolhe o mensageiro?
 0. Fundeio: a profundidade de 15 m e o fator 3 servem para a manobra de 3 quartéis? A marca do 4º quartel deve ficar exatamente no mordente ou entre o mordente e o guincho? O ferro do navio é de que tipo?
 0. Cabo stopper: é aberto pela manilha ou pelos grampos? Onde fica depois de retirado? Sai antes do pino trava, como está aqui? A área livre é conferida de onde, e informada a quem?

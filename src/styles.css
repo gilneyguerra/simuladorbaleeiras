@@ -171,3 +171,10 @@ td em { display: inline-block; margin-left: 6px; font-style: normal; font-size: 
 
 .passo { align-items: center; padding-right: 4px; }
 .passo .rec { flex: none; border-radius: 999px; padding: 3px 10px; font-size: 12px; margin-left: 2px; }
+
+/* menu Equipamentos: lista suspensa com todos os equipamentos com interacao */
+.eqwrap { position: relative; display: inline-block; }
+.eqlist { position: absolute; top: calc(100% + 8px); right: 0; width: 330px; max-height: min(70vh, 560px); overflow-y: auto; background: rgba(13, 30, 42, 0.96); border: 1px solid #2f5873; border-radius: 10px; padding: 6px 8px 8px; z-index: 20; text-align: left; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
+.eqlist h4 { margin: 8px 4px 3px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #8fb3c9; font-weight: 700; }
+.eqlist button { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 6px; padding: 5px 8px; font-size: 12.5px; color: #e6eef3; cursor: pointer; }
+.eqlist button:hover { background: #1f4a66; }

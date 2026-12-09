@@ -5,3 +5,16 @@ dist
 # Video da manobra: 57 MB e mostra tripulantes. Fica fora do repositorio.
 # Para incluir, apague a linha abaixo.
 *.mp4
+
+# Partes do Final Drawings geradas so para leitura (copia do PDF original).
+_partes-final-drawings/
+_partes-helideck/
+
+# Documentos do fabricante e do estaleiro (Final Drawings, manual da baleeira, Helideck e guindaste, sobressalentes do
+# turco): alguns sao marcados como confidenciais e o Final Drawings tem 81 MB. Ficam so na maquina; o que foi extraido
+# deles esta em docs\. Para incluir no GitHub, apague as linhas abaixo.
+Final Drawings.PDF
+Helideck.pdf
+Helideck_Service_Crane-1908.PDF
+Turco - Spare parts.pdf
+DOC-26924-*.doc

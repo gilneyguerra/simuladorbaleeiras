@@ -51,6 +51,8 @@ export function walk(modo: 0 | 1 | 2) {
   if (modo === 2) vol(liga('corrida', 0.02, 99), 0.9); else desliga('corrida')
 }
 /** Motor eletrico (botoeira do guincho de ancora): parte ao ligar e fica em regime; perto = 0 a 1 pela distancia ao painel. */
+/** Canhoes de espuma do helideck abertos: som gravado enviado por Gilney (09/12/2026), repetido enquanto houver canhao aberto. */
+export function canhao(level: number) { if (level > 0.02) vol(liga('canhao', 0.3, 6.6), Math.min(1, level)); else desliga('canhao') }
 export function motor(on: boolean, perto: number) { if (on) vol(liga('motor', 4.2, 6.8), 0.8 * perto, 0.15); else desliga('motor') }
 /** Guincho da baleeira (e do bote de resgate) arriando ou icando: toca enquanto houver movimento. */
 export function winch(on: boolean) { if (on) vol(liga('guincho', 0.4, 2.9), 0.7); else desliga('guincho') }

@@ -1,3 +1,4 @@
+import { Stinger, STG } from './Rescue'
 import { useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { B as RB, C, HZ, RAFTS, RZ, base, hookAnim, hx, inflate, launched, pinOut, raftPos, shk, tugPoint, type Raft as RaftSt } from '../sim/raft'
@@ -6,7 +7,7 @@ import { M } from '../sim/state'
 import { WATER_Y } from '../sim/dims'
 import * as THREE from 'three'
 import { Box, Cyl, RailSeg } from './util'
-import { LAT_Z, XFB, BEAM, BOAT_ST, CARTS, DECK_A, DECK_B, RISE, ST, XAFT, XC, XLANE, XS, ZE, ZR_IN, mz } from '../sim/nav'
+import { UP, LAT_Z, XFB, BEAM, BOAT_ST, CARTS, DECK_A, DECK_B, RISE, ST, XAFT, XC, XLANE, XS, ZE, ZR_IN, mz } from '../sim/nav'
 
 // Rota de fuga das baleeiras ate a estacao da balsa (Deck B) e a do bote de resgate (Deck A).
 // Disposicao: gravacoes do tour Matterport do Laguna Star (dez/2026); ver sim/nav.ts. Medidas PROVISORIAS.
@@ -93,14 +94,35 @@ function arrowTex() {
 }
 
 /** Faixa verde da rota de fuga com setas brancas. dir: angulo da seta no piso (0 = aponta para vante). */
+/** Ponto de encontro pintado no piso (Gilney, 09/12/2026): colunas separadas por listras laranja e, em cada posicao, um
+ *  circulo preto com o numero em branco, de 1 a cols x rows. Sem alongZ, as colunas se sucedem ao longo de x (listras
+ *  atravessadas) e os numeros se leem de frente para bombordo; com alongZ, sucedem-se ao longo de z e leem-se de frente
+ *  para vante. flip: bordo espelhado. PROVISORIO: numero de colunas, espacamento e sentido da numeracao. */
+export function Muster({ x0, x1, z0, z1, y, cols, rows, alongZ, flip }: { x0: number; x1: number; z0: number; z1: number; y: number; cols: number; rows: number; alongZ?: boolean; flip?: boolean }) {
+  const tex = useMemo(() => { const k = 110, W = Math.round((x1 - x0) * k), H = Math.round((z1 - z0) * k), c = document.createElement('canvas'); c.width = W; c.height = H
+    const g = c.getContext('2d')!; g.clearRect(0, 0, W, H)
+    const cw = (alongZ ? H : W) / cols, rh = (alongZ ? W : H) / rows, r = Math.min(cw, rh, 0.5 * k) * 0.42
+    g.fillStyle = '#f08a24'
+    for (let i = 0; i <= cols; i++) { const p = Math.min((alongZ ? H : W) - 4, Math.max(0, i * cw - 2)); if (alongZ) g.fillRect(0, p, W, 5); else g.fillRect(p, 0, 5, H) }
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${Math.round(r * 1.05)}px Arial, Helvetica, sans-serif`
+    for (let ci = 0; ci < cols; ci++) for (let ri = 0; ri < rows; ri++) {
+      const px = alongZ ? (ri + 0.5) * rh : (ci + 0.5) * cw, py = alongZ ? (ci + 0.5) * cw : (ri + 0.5) * rh
+      g.save(); g.translate(px, py); g.fillStyle = '#111'; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill()
+      g.rotate(alongZ ? Math.PI / 2 : 0); if (flip) g.scale(-1, 1)
+      g.fillStyle = '#fff'; g.fillText(String(ci * rows + ri + 1), 0, r * 0.06); g.restore() }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t }, [x0, x1, z0, z1, cols, rows, alongZ, flip])
+  return <mesh position={[(x0 + x1) / 2, y + 0.03, (z0 + z1) / 2]} rotation={[-Math.PI / 2, 0, 0]} scale={[1, -1, 1]}><planeGeometry args={[x1 - x0, z1 - z0]} /><meshBasicMaterial map={tex} transparent side={THREE.DoubleSide} /></mesh>
+}
+
 export function Lane({ x0, x1, z0, z1, y, arrows = [], dir = 0, alongZ }: { x0: number; x1: number; z0: number; z1: number; y: number; arrows?: [number, number][]; dir?: number; alongZ?: boolean }) {
   const tex = useMemo(arrowTex, [])
   return (
     <group>
-      <Box s={[x1 - x0, 0.012, z1 - z0]} p={[(x0 + x1) / 2, y + 0.012, (z0 + z1) / 2]} c={GREEN} rough={0.9} />
-      {alongZ
-        ? [x0, x1].map(x => <Box key={x} s={[0.07, 0.013, z1 - z0]} p={[x, y + 0.013, (z0 + z1) / 2]} c="#e9e7df" />)
-        : [z0, z1].map(z => <Box key={z} s={[x1 - x0, 0.013, 0.07]} p={[(x0 + x1) / 2, y + 0.013, z]} c="#e9e7df" />)}
+      {/* duas camadas (Gilney, 09/12/2026): contorno branco por baixo, em toda a volta, e o verde por cima. Onde duas faixas se
+          encostam ou se cruzam, o verde de uma cobre o contorno da outra: a pintura fica continua nas curvas e o branco so
+          aparece no contorno de fora do conjunto. */}
+      <Box s={[x1 - x0 + 0.14, 0.01, z1 - z0 + 0.14]} p={[(x0 + x1) / 2, y + 0.01, (z0 + z1) / 2]} c="#e9e7df" />
+      <Box s={[x1 - x0, 0.012, z1 - z0]} p={[(x0 + x1) / 2, y + 0.014, (z0 + z1) / 2]} c={GREEN} rough={0.9} />
       {arrows.map(([ax, az], i) => (
         <mesh key={i} position={[ax, y + 0.022, az]} rotation={[-Math.PI / 2, 0, -Math.PI / 2 + dir]}>
           <planeGeometry args={[0.55, 0.8]} /><meshBasicMaterial map={tex} transparent />
@@ -313,36 +335,35 @@ function Cart({ p }: { p: [number, number, number] }) {
 /** Bote de resgate rapido pendurado no turco, fora do costado (fotos 10 e 11). Formas e medidas aproximadas. */
 function RescueBoat() {
   const L = { stairX0: -29.6, stairX1: -31.6, platX1: -33.2 }      // coordenadas locais; o grupo e deslocado para a posicao de BOAT_ST
-  const cx = (L.stairX0 - 0.4 + -36.3) / 2, cz = 1.45, ky = A + 1.0
-  const collar = useMemo(() => {
-    const pts: THREE.Vector3[] = []
-    for (let i = 0; i <= 40; i++) { const t = (i / 40) * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(t) * 3.05 * (Math.cos(t) > 0 ? 1 : 0.92), 0, Math.sin(t) * 1.08 * (1 - 0.25 * Math.max(0, Math.cos(t)) ** 3))) }
-    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 80, 0.2, 10, true)
-  }, [])
-  const hull = useMemo(() => { const g = new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); g.scale(3.0, 0.95, 1.02); return g }, [])
+  const cx = (L.stairX0 - 0.4 + -36.3) / 2, cz = 1.45, ky = A + 0.75
   const px = L.platX1, sx0 = L.stairX0, sx1 = L.stairX1, h = BOAT_ST.h
   const steps = []
   for (let i = 1; i < 7; i++) steps.push(<Box key={i} s={[0.26, 0.035, 0.8]} p={[sx0 + ((sx1 - sx0) * i) / 7, A + (h * i) / 7, (BOAT_ST.z0 + BOAT_ST.z1) / 2]} c={TREAD} />)
   const sl = Math.hypot(sx1 - sx0, h), sa = Math.atan2(h, sx1 - sx0)
   return (
     <group position={[BOAT_ST.stairX0 - L.stairX0, 0, 0]}>
-      {/* bote */}
-      <group position={[cx, ky, cz]}>
-        <mesh geometry={hull} position={[0, 0.95, 0]}><meshStandardMaterial color="#ef4a17" roughness={0.4} side={THREE.DoubleSide} /></mesh>
-        <mesh geometry={collar} position={[0, 0.98, 0]}><meshStandardMaterial color="#17191b" roughness={0.9} /></mesh>
-        <Box s={[5.2, 0.05, 1.5]} p={[-0.2, 0.55, 0]} c="#d8451a" />
-        <Box s={[0.9, 0.75, 0.75]} p={[-0.6, 0.95, 0]} c="#ef4a17" />
-        <Box s={[0.5, 0.35, 0.6]} p={[-2.45, 0.8, 0]} c="#2a2d30" />
-        {/* anelao de icamento e manopla amarela do cabo remoto (foto 11) */}
-        <mesh position={[-0.6, 1.5, 0]}><torusGeometry args={[0.09, 0.022, 8, 18]} /><meshStandardMaterial color="#c9ccd0" metalness={0.6} roughness={0.35} /></mesh>
-        <Box s={[0.07, 0.11, 0.02]} p={[-0.9, 1.75, -0.2]} c={YEL} />
-      </group>
-      {/* turco de braco unico e cabo */}
-      <Box s={[0.8, 0.5, 0.8]} p={[-33.8, A + 0.25, -1.0]} c="#77726a" />
-      <Box s={[0.5, 2.2, 0.5]} p={[-33.8, A + 1.35, -1.0]} c={WHITE} />
-      <Box s={[0.36, 4.3, 0.42]} p={[-33.5, A + 3.4, 0.25]} r={[0.68, 0, 0.08]} c={WHITE} />
-      <Box s={[0.4, 0.4, 0.5]} p={[cx - 0.6, A + 5.1, cz - 0.05]} c={WHITE} />
-      <Cyl r={0.014} h={A + 4.95 - (ky + 1.55)} p={[cx - 0.6, (A + 4.95 + ky + 1.55) / 2, cz]} c="#2b2f33" seg={6} />
+      {/* bote Stinger Jet (Final Drawings p. 48): proa a vante */}
+      <group position={[cx, ky, cz]}><Stinger /></group>
+      {/* cintas de peacao em volta do bote (p. 54, NB5717): duas, a 1 020 mm de cada lado do turco */}
+      {[-1.02, 1.02].map(dx => (
+        <group key={dx} position={[cx + STG.hookX + dx, ky, cz]}>
+          <Box s={[0.05, 0.012, STG.boa + 0.1]} p={[0, STG.sheer + 0.08, 0]} c="#e8b90c" />
+          <Box s={[0.05, 0.9, 0.012]} p={[0, STG.sheer - 0.36, -(STG.boa / 2 + 0.03)]} c="#e8b90c" />
+          <Box s={[0.05, 0.9, 0.012]} p={[0, STG.sheer - 0.36, STG.boa / 2 + 0.03]} c="#e8b90c" />
+        </group>
+      ))}
+      {/* turco SA3,5 de braco unico (p. 46, 48): fundacao, coluna, braco e cabeca com polia; cabo de queda Ø18 */}
+      <Box s={[0.8, 0.5, 0.8]} p={[cx + STG.hookX, A + 0.25, -1.0]} c="#77726a" />
+      <Box s={[0.5, 2.2, 0.5]} p={[cx + STG.hookX, A + 1.35, -1.0]} c={WHITE} />
+      <Box s={[0.36, 4.3, 0.42]} p={[cx + STG.hookX, A + 3.72, 0.22]} r={[0.6, 0, 0]} c={WHITE} />
+      <Box s={[0.4, 0.4, 0.5]} p={[cx + STG.hookX, A + 5.45, cz - 0.05]} c={WHITE} />
+      <Cyl r={0.2} h={0.1} p={[cx + STG.hookX + 0.14, A + 5.45, cz]} rot={[0, 0, Math.PI / 2]} c="#3e444a" />
+      <Cyl r={0.018} h={A + 5.3 - (ky + STG.hookY + 0.15)} p={[cx + STG.hookX, (A + 5.3 + ky + STG.hookY + 0.15) / 2, cz]} c="#2b2f33" seg={6} />
+      {/* pino de trava do turco guardado na base: so para manutencao (p. 48) */}
+      <Cyl r={0.02} h={0.3} p={[cx + STG.hookX + 0.3, A + 0.62, -1.3]} rot={[Math.PI / 2, 0, 0]} c="#c9ccd0" seg={8} />
+      {/* cabo remoto Ø3 com punho triangular amarelo, pendurado da cabeca do turco ao alcance de quem esta no bote (p. 56, N73265) */}
+      <Cyl r={0.005} h={A + 5.3 - (ky + 1.95)} p={[cx + STG.hookX - 0.35, (A + 5.3 + ky + 1.95) / 2, cz - 0.3]} c="#8f969c" seg={5} />
+      <mesh position={[cx + STG.hookX - 0.35, ky + 1.88, cz - 0.3]} rotation={[0, Math.PI / 2, 0]}><torusGeometry args={[0.07, 0.012, 6, 3]} /><meshStandardMaterial color={YEL} roughness={0.5} /></mesh>
       {/* guincho com protecao laranja e corrente de isolamento */}
       <Box s={[1.3, 0.2, 0.9]} p={[-30.0, A + 0.1, -1.0]} c="#77726a" />
       <mesh position={[-30.0, A + 0.62, -1.0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.4, 0.4, 0.8, 22, 1, true, -Math.PI / 2, Math.PI * 1.15]} /><meshStandardMaterial color="#e05a1a" side={THREE.DoubleSide} /></mesh>
@@ -397,25 +418,37 @@ function Corner({ sb }: { sb?: boolean }) {
       <Lane x0={lx0} x1={XC - 0.15} z0={ZW} z1={-6.5} y={0} arrows={[[-18.0, -7.1]]} dir={Math.PI} />
       <Lane x0={lx1} x1={XC - 0.15} z0={ST.zTop} z1={ZW} y={0} />
       {/* Deck D, Deck E e conves do passadico: passadico, faixa verde e lance de escada em cada um */}
-      {[RISE, 2 * RISE, 3 * RISE].map(y => (
+      {/* NAV DECK: nao ha varanda a re do casario nem ligacao entre os bordos (Gilney, 09/12/2026). A escada do Deck E chega
+          a um patamar e dele se passa direto para o NAV DECK */}
+      <StairZ yTop={3 * RISE} />
+      {/* patamar de chegada alargado para fora ate a borda do NAV DECK (Gilney, 09/12/2026): cerca de 2,6 m em vez de 0,7 m */}
+      <Slab x0={XLANE} x1={XC} z0={ST.zTop} z1={LAT_Z} y={3 * RISE} />
+      {/* guarda-corpo do patamar: continua o corrimao de re da escada (mesmo alinhamento, x = ST.x0) e fecha o lado de fora; nada
+          fica solto sobre o vao da escada */}
+      <RailSeg a={[ST.x0, ST.zTop]} b={[ST.x0, LAT_Z]} y={3 * RISE} /><RailSeg a={[ST.x0, LAT_Z]} b={[XC, LAT_Z]} y={3 * RISE} />
+      <Lane x0={lx1} x1={XC - 0.15} z0={ST.zTop} z1={LAT_Z - 0.2} y={3 * RISE} />
+      {[RISE, 2 * RISE].map(y => (
         <group key={y}>
           <Walkway y={y} />
-          <RailSeg a={[XS, ZE]} b={[XS, ZW]} y={y} />
+          {/* no Deck E a passarela do Pipe Deck entra um pouco na quina: o guarda-corpo comeca depois dela */}
+          <RailSeg a={[XS, y === 2 * RISE ? UP.cat.z1 + 0.05 : ZE]} b={[XS, ZW]} y={y} />
           <StairZ yTop={y} />
           <Lane x0={lx0} x1={lx1} z0={ZE + 0.3} z1={ZW} y={y} arrows={arrows} dir={-Math.PI / 2} alongZ />
           <Lane x0={lx1} x1={XC - 0.15} z0={ST.zTop} z1={ZW} y={y} />
           {/* rota de fuga lateral: extensao do piso para fora, seguindo para vante ao longo do casario (so Decks D e E) */}
           {y < 3 * RISE && <>
             <Slab x0={XS} x1={XFB} z0={ZW} z1={LAT_Z} y={y} />
-            <Lane x0={lx0} x1={XFB - 0.3} z0={ZW + 0.2} z1={LAT_Z - 0.25} y={y} arrows={[[-12, (ZW + LAT_Z) / 2], [-4, (ZW + LAT_Z) / 2], [4, (ZW + LAT_Z) / 2]]} />
+            <Lane x0={lx0} x1={XFB - 0.3} z0={ZW} z1={LAT_Z - 0.25} y={y} arrows={[[-12, (ZW + LAT_Z) / 2], [-4, (ZW + LAT_Z) / 2], [4, (ZW + LAT_Z) / 2]]} />
             <RailSeg a={[XS, LAT_Z]} b={[XFB, LAT_Z]} y={y} />
             <RailSeg a={[XS, ZW]} b={[XS, LAT_Z]} y={y} />
             <RailSeg a={[XFB, ZW]} b={[XFB, LAT_Z]} y={y} />
           </>}
         </group>
       ))}
-      {/* Deck C: a mesma rota, junto a antepara do casario */}
-      <Lane x0={XC - 0.15} x1={XFB - 0.5} z0={ZW + 0.2} z1={-6.5} y={0} />
+      {/* Deck C: ponto de encontro das baleeiras, em piso cinza junto a antepara do casario: 90 posicoes por bordo */}
+      <Muster x0={XC + 0.6} x1={XFB - 1.2} z0={ZW + 0.15} z1={-5.35} y={0} cols={18} rows={5} flip={sb} />
+      {/* Deck B: ponto de encontro em frente as balsas e a escada quebra-peito: 90 posicoes por bordo */}
+      <Muster x0={-8.1} x1={6.3} z0={ZW + 0.2} z1={-4.3} y={B} cols={15} rows={6} flip={sb} />
 
       {/* ---------- Deck B: passadico e area coberta da quina ---------- */}
       <Slab x0={XS} x1={XC} z0={ZW} z1={0} y={B} />
@@ -458,7 +491,7 @@ function Corner({ sb }: { sb?: boolean }) {
         <RailSeg a={[XAFT, ZR_IN]} b={[XAFT, -0.2]} y={A} />
         <RailSeg a={[XAFT, -0.2]} b={[-28.3, -0.2]} y={A} />
         <RailSeg a={[-20.8, -0.2]} b={[XS, -0.2]} y={A} />
-        <Lane x0={XAFT + 0.4} x1={lx0} z0={-4.4} z1={-3.0} y={A} arrows={[[-30, -3.7], [-26, -3.7], [-21.5, -3.7]]} />
+        <Lane x0={XAFT + 0.4} x1={lx1} z0={-4.4} z1={-3.0} y={A} arrows={[[-30, -3.7], [-26, -3.7], [-21.5, -3.7]]} />
         {/* recesso: banco, gaiola e prateleiras (conteudo nao identificado nas imagens) */}
         <Box s={[0.45, 0.06, 1.6]} p={[-17.0, A + 0.45, -2.8]} c="#f4f3ee" /><Box s={[0.06, 0.5, 1.6]} p={[-16.75, A + 0.72, -2.8]} c="#f4f3ee" />
         {[-3.5, -2.1].map(z => <Box key={z} s={[0.4, 0.45, 0.05]} p={[-17.0, A + 0.22, z]} c="#f4f3ee" />)}
@@ -480,10 +513,11 @@ export function Route() {
       <Corner />
       <group position={[0, 0, -BEAM]} scale={[1, 1, -1]}><Corner sb /></group>
       {/* passarelas que ligam bombordo e boreste nos Decks C, B e A (e a de cima, so desenhada) */}
-      {[3 * RISE, 2 * RISE, RISE, 0, B, A].map(y => (
+      {[2 * RISE, RISE, 0, B, A].map(y => (
         <group key={y}>
           <Slab x0={XS} x1={XC} z0={z0} z1={ZE} y={y} />
-          <RailSeg a={[XS, z0]} b={[XS, ZE]} y={y} />
+          {/* no Deck E o guarda-corpo abre nas duas passarelas que vem do Pipe Deck */}
+          {y === 2 * RISE ? <RailSeg a={[XS, mz(UP.cat.z0) + 0.05]} b={[XS, UP.cat.z0 - 0.05]} y={y} /> : <RailSeg a={[XS, z0]} b={[XS, ZE]} y={y} />}
         </group>
       ))}
       <Box s={[0.5, 1.0, 0.35]} p={[XS + 0.45, A + 0.6, zc + w * 0.2]} c="#c0201c" />

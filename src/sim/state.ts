@@ -35,6 +35,8 @@ export const M = {
   grip: null as Grip | null,   // pega: ponto do equipamento que a mao direita segura
   crouch: 0,       // quanto o executante se abaixa para alcancar uma peca baixa (m)
   lift: 0,         // altura extra dos olhos (plataforma do lanca-retinida)
+  tp: 0 as 0 | 1,  // visao: 0 = primeira pessoa (so as maos), 1 = terceira pessoa (camera atras e acima do executante)
+  tpK: 0,          // transicao suave entre as duas visoes (0 a 1)
   kick: 0,         // recuo do disparo, somado a inclinacao do olhar (rad)
   yaw: 0, pitch: 0,   // direcao do olhar no andar livre (referencial do simulador)
 }

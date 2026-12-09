@@ -1,10 +1,11 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { BOAT, DAVIT, WATER_Y } from '../sim/dims'
+import { BOAT, BP, DAVIT, WATER_Y } from '../sim/dims'
 import { S, M, pose } from '../sim/state'
 import { Box, Cyl, Rope, RailSeg, Static } from './util'
 import { ShipAft } from './Ship'
+import { Upper } from './Upper'
 import { Lifeboat } from './Lifeboat'
 import { Route } from './Route'
 import { B4_X, BEAM, BOW_LEN, DECK_A, DECK_B, PASS, RISE, XC, XFB, XS, ZR_IN } from '../sim/nav'
@@ -49,8 +50,10 @@ function Tower({ sx, fixed }: { sx: number; fixed?: boolean }) {
   useFrame(() => {
     // estacao fixa (baleeira n. 4): sempre estivada, com peias e sem a trava de manutencao
     arm.current.rotation.x = fixed ? (DAVIT.angStowed * Math.PI) / 180 : pose().ang
-    pin.current.position.z = -4.12 - (1 - (fixed ? 0 : S.pin)) * 0.5
-    pin.current.visible = !fixed && S.pin > 0.02
+    // pino de seguranca: guardado no suporte soldado no turco, logo abaixo do furo onde e instalado (Gilney, 08/12/2026)
+    const k = fixed ? 0 : S.pin
+    pin.current.position.y = 1.45 - (1 - k) * 0.34
+    pin.current.position.z = -4.12 - (1 - k) * 0.06
     const l = fixed ? 1 : sx > 0 ? S.lashF : S.lashA
     lash.current.rotation.x = (1 - l) * -1.75
   })
@@ -72,6 +75,8 @@ function Tower({ sx, fixed }: { sx: number; fixed?: boolean }) {
       <Box s={[0.05, 0.05, 0.2]} p={[sx * 0.36, 2.62, FZ + 0.16]} c="#f0a020" />
       {/* suporte e trava de seguranca do turco */}
       <Box s={[0.16, 0.12, 0.08]} p={[0, 1.45, FZ - 0.93]} c={YEL} />
+      <Box s={[0.2, 0.05, 0.1]} p={[0, 1.06, FZ - 0.95]} c={WHITE} />
+      <Box s={[0.03, 0.12, 0.1]} p={[-0.09, 1.11, FZ - 0.95]} c={WHITE} /><Box s={[0.03, 0.12, 0.1]} p={[0.09, 1.11, FZ - 0.95]} c={WHITE} />
       <group ref={pin} position={[0, 1.45, -4.12]}>
         <Cyl r={0.022} h={0.5} p={[0, 0, 0.18]} rot={[Math.PI / 2, 0, 0]} c="#c9ccd0" />
         <mesh position={[0, 0, -0.1]} rotation={[0, Math.PI / 2, 0]}><torusGeometry args={[0.085, 0.022, 8, 16]} /><meshStandardMaterial color={YEL} /></mesh>
@@ -129,6 +134,10 @@ function Winch({ fixed }: { fixed?: boolean }) {
         <Box s={[0.035, 0.035, 0.75]} p={[0, 0.02, -0.36]} c="#1e2124" />
       </group>
       <Cyl r={0.012} h={1.6} p={[-0.25, 1.5, -0.1]} c="#2a2d30" seg={6} />
+      {/* manivela (Hand Crank 83133, FD p. 30): encaixa na ponta livre do motor; aqui guardada na base do guincho */}
+      <Cyl r={0.018} h={0.45} p={[1.3, 0.3, -0.52]} rot={[0, 0, Math.PI / 2]} c="#c41e1e" seg={8} />
+      <Cyl r={0.018} h={0.3} p={[1.52, 0.45, -0.52]} c="#c41e1e" seg={8} />
+      <Cyl r={0.024} h={0.14} p={[1.59, 0.6, -0.52]} rot={[0, 0, Math.PI / 2]} c="#1c1f22" seg={8} />
     </group>
   )
 }
@@ -235,10 +244,11 @@ export function Station() {
       <Sea />
       <Static>
       {/* casario (antepara de bombordo em z = -7,7; face de re em x = XC; antepara de vante em x = XFB) */}
-      <Box s={[XFB - XC, 34, BEAM - 15.4]} p={[(XFB + XC) / 2, -7, CL]} c="#eceae4" />
+      <Box s={[XFB - XC, 33.86, BEAM - 15.4]} p={[(XFB + XC) / 2, -7.07, CL]} c="#eceae4" />
       {/* a re do casario: conves abaixo do Deck A; faixa do costado e blocos das quinas sobem ate o Deck A */}
       <Box s={[80 + XC, 24 + DECK_A - RISE, BEAM]} p={[(XC - 80) / 2, (-24 + DECK_A - RISE) / 2, CL]} c="#c9cbc9" rough={0.9} />
       <ShipAft deckY={DECK_A - RISE} />
+      <Upper />
       <Box s={[80 + XS, 24 + DECK_A, -ZR_IN]} p={[(XS - 80) / 2, (-24 + DECK_A) / 2, ZR_IN / 2]} c="#d5d7d8" rough={0.85} />
       {[0, 1].map(k => <Box key={k} s={[XC - XS, 24 + DECK_A, 7.7]} p={[(XC + XS) / 2, (-24 + DECK_A) / 2, k ? -BEAM + 3.85 : -3.85]} c="#d5d7d8" rough={0.85} />)}
       <Box s={[XFB + BOW_LEN + 80, 1.4, 0.05]} p={[(XFB + BOW_LEN - 80) / 2 - 20, WATER_Y + 0.5, 0.03]} c="#7a2a20" />
@@ -262,6 +272,11 @@ export function Station() {
       <Cyl r={0.04} h={1.0} p={[-6.2, 0.5, -4.3]} c="#8b8f93" seg={8} />
       <Box s={[0.9, 1.05, 0.7]} p={[6.9, 0.52, -3.9]} c={YEL} />
 
+      {/* botoeira de icamento no costado (FD p. 36, desenho 83101): EM.STOP vermelho em cima, UP verde embaixo */}
+      <Cyl r={0.03} h={1.2} p={[-8.35, 0.6, -0.42]} c={YEL} seg={8} />
+      <Box s={[0.075, 0.141, 0.059]} p={[-8.35, 1.25, -0.42]} c="#d9dbd6" />
+      <Cyl r={0.02} h={0.02} p={[-8.35, 1.275, -0.46]} rot={[Math.PI / 2, 0, 0]} c="#c41e1e" seg={12} />
+      <Cyl r={0.017} h={0.016} p={[-8.35, 1.235, -0.458]} rot={[Math.PI / 2, 0, 0]} c="#1f9d4d" seg={12} />
       <Tower sx={1} /><Tower sx={-1} />
       <Winch />
       <Platform />
@@ -280,13 +295,13 @@ export function Station() {
       {/* cabo de controle remoto, Ø3 mm (FD p. 25): cabeca do turco de re ao teto da baleeira */}
       <Rope r={0.006} color="#8f969c" show={() => S.hooks > 0.5}
         a={v => { const p = pose(); v.set(-TX + 0.2, p.headY - 0.2, p.headZ) }}
-        b={v => { const p = pose(); v.set(-3.12 + p.x, p.keelY + BOAT.hoa, p.z + 0.02) }} />
+        b={v => { const p = pose(); v.set(BP.handle[0] + p.x, p.keelY + BOAT.hoa, p.z + BP.handle[2]) }} />
       {/* ramal do cabo remoto para o comando do conves */}
       <Rope r={0.006} color="#8f969c" a={v => v.set(-2.68, 1.3 + M.pullK * 0.3, -3.4)} b={v => v.set(-5.6, 0.5, -2.6)} />
       <Rope r={0.006} color="#8f969c" a={v => v.set(-5.6, 0.5, -2.6)} b={v => v.set(-7.75, 1.2, -1.15)} />
       {/* cabo de energia */}
       <Rope r={0.02} color="#16181a" show={() => S.cable > 0.5}
-        a={v => v.set(-6.2, 1.0, -4.2)} b={v => v.set(-4.5, keelStowed + 1.25, zStowed - 1.2)} />
+        a={v => v.set(-6.2, 1.0, -4.2)} b={v => v.set(BP.plug[0], keelStowed + BP.plug[1], zStowed + BP.plug[2] - 0.1)} />
       {/* boca, amarrada bem a vante (FD p. 111) */}
       <Rope r={0.02} color="#cfc7b2" show={() => S.painter > 0.5}
         a={v => v.set(13, DECK_B + 1.15, -1.55)} b={v => { const p = pose(); v.set(5.25 + p.x, p.keelY + 1.9, p.z) }} />

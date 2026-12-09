@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -52,13 +52,19 @@ export function Cyl({ r, h, p, c, rot, seg = 16, rough = 0.7 }: {
 }
 
 /** Guarda-corpo amarelo entre dois pontos [x, z], com o pe na altura y. */
+const RAILCHECK = typeof location !== 'undefined' && location.search.includes('railcheck')
 export function RailSeg({ a, b, y, h = 1.1, c = '#f2c20a' }: { a: [number, number]; b: [number, number]; y: number; h?: number; c?: string }) {
+  // auxilio de teste (?railcheck): registra cada trecho de guarda-corpo em coordenadas do simulador
+  const reg = useRef<THREE.Group>(null)
+  useEffect(() => { if (!RAILCHECK || !reg.current) return; const g = reg.current; g.updateWorldMatrix(true, false)
+    const A = g.localToWorld(new THREE.Vector3(a[0], y, a[1])), B = g.localToWorld(new THREE.Vector3(b[0], y, b[1]))
+    ;((window as unknown as { __rails?: number[][] }).__rails ??= []).push([A.x, A.y, -A.z, B.x, -B.z]) }, [])
   const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz), n = Math.max(1, Math.round(len / 1.5))
   const ang = -Math.atan2(dz, dx)
   const posts = []
   for (let i = 0; i <= n; i++) posts.push(<Cyl key={i} r={0.03} h={h} p={[a[0] + (dx * i) / n, y + h / 2, a[1] + (dz * i) / n]} c={c} seg={8} />)
   return (
-    <group>
+    <group ref={reg}>
       {posts}
       {[h, h * 0.55].map(t => (
         <mesh key={t} position={[(a[0] + b[0]) / 2, y + t, (a[1] + b[1]) / 2]} rotation={[0, ang, Math.PI / 2]}>

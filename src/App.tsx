@@ -15,6 +15,10 @@ import { ACOES, B as RB, PASSOS_BALSA, pickRaft, resetRack, resetRafts } from '.
 import { L as LD, LADS, LEN, PASSOS_ESC, ladAct, ladPrompt, ladUp, nextLadView, resetLadder } from './sim/ladder'
 import { BOAT_HP } from './sim/nav'
 import { wake } from './sim/sfx'
+import { Avatar } from './scene/Avatar'
+import { CANHOES, F as FM, foamAct, foamPrompt, foamSel, monHold, monPrompt, resetFoam } from './sim/heli'
+import { J as JMP, SALTOS, destino } from './sim/jump'
+import { G as FG, PECAS, PICK, fireAct, firePrompt, fireVisor, resetFire, vestido } from './sim/fire'
 import { PASSOS_REB, T as TW, TOW, VISTAS_REB, nextTowView, resetTow, towAct, towHud, towKey, towPrompt, tug } from './sim/tow'
 import { DECK_A, DECK_B, placeName } from './sim/nav'
 import { M, R, S, T, pose, resetSim, setGesture, type Keys } from './sim/state'
@@ -36,20 +40,6 @@ const STEPS = { 1: MODO1, 2: MODO2, 3: LIVRE, 4: PROA }
 const NOME = { 1: 'Modo 1: descida pelo convés (procedimento do MCB)', 2: 'Modo 2: abandono em emergência (acionamento remoto)', 3: 'Laguna Star · andar livre e pontos de manobra', 4: 'Laguna Star · andar livre e pontos de manobra' }
 
 // Pontos do percurso livre. Marcados quando o executante passa por eles.
-const PONTOS: { id: string; label: string; hit: (x: number, y: number, z: number) => boolean }[] = [
-  { id: 'b2', label: 'Baleeira nº 2 · Deck C', hit: (x, y) => y > -1 && Math.abs(x) < 6 },
-  { id: 'b4', label: 'Baleeira nº 4 · Deck C', hit: (x, y) => y > -1 && Math.abs(x + 12) < 4 },
-  { id: 'cb', label: 'Escada do Deck C para o Deck B', hit: (_x, y) => Math.abs(y - DECK_B) < 0.3 },
-  { id: 'balsas', label: 'Estação das balsas · Deck B', hit: (_x, y, z) => Math.abs(y - DECK_B) < 0.3 && z > -4.5 },
-  { id: 'ba', label: 'Escada do Deck B para o Deck A', hit: (_x, y) => Math.abs(y - DECK_A) < 0.3 },
-  { id: 'bote', label: 'Estação do bote de resgate · Deck A', hit: (x, y, z) => y < DECK_A + 2 && y > DECK_A - 0.3 && x < -20.5 && z > -5 },
-  { id: 'pass', label: 'Passarela entre os bordos', hit: (x, _y, z) => x < -16.6 && Math.abs(z + 21) < 2 },
-  { id: 'be', label: 'Baleeiras nº 1 e nº 3 · boreste', hit: (x, y, z) => y > -1 && y < 1 && z < -34.5 && x > -16 },
-  { id: 'pass2', label: 'Convés do passadiço (topo das escadas)', hit: (x, y) => y > 9.5 && x < -16.6 },
-  { id: 'upper', label: 'Upper Deck (pé das escadas)', hit: (x, y) => y < -9.5 && x < -16.6 },
-  { id: 'reb', label: 'Castelo de proa · cabo de reboque de emergência', hit: (x, y, z) => Math.abs(y - DECK_B) < 0.3 && Math.hypot(x - 18.3, z + 16.3) < 3 },
-  { id: 'proa', label: 'Castelo de proa · guincho de âncora', hit: (x, y) => x > 8.6 && Math.abs(y - DECK_B) < 0.3 },
-]
 
 // A cena 3D fica fora das atualizacoes do painel: o painel muda varias vezes por segundo e, sem isto,
 // o React repassava a cena inteira a cada mudanca.
@@ -67,6 +57,7 @@ const Scene = memo(function Scene({ run }: { run: boolean }) {
       {run && <Walkers />}
       {run && <Hands />}
       {run && <Body />}
+      {run && <Avatar />}
     </>
   )
 })
@@ -94,7 +85,6 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>('run')
   const [foto, setFoto] = useState<{ id: string; i: number } | null>(null), fotoRef = useRef(foto); fotoRef.current = foto
   const [mode, setMode] = useState<Mode>(1)
-  const [seen, setSeen] = useState<string[]>([])
   const [local, setLocal] = useState('')
   const [idx, setIdx] = useState(0)
   const [phase, setPhase] = useState<Phase>('ask')
@@ -104,15 +94,35 @@ export default function App() {
   const [errors, setErrors] = useState(0)
   const [warn, setWarn] = useState('')
   const [dados, setDados] = useState(false)
+  const [eqMenu, setEqMenu] = useState(false)
   // menus: painel completo recolhido por padrao (Tab), tela limpa (H), ajuda (?), dica de teclas que some depois de andar
   const [painel, setPainel] = useState(false), [limpa, setLimpa] = useState(false), [ajuda, setAjuda] = useState(false), [dica, setDica] = useState(true)
   const andou = useRef(0)
+  // visao em primeira pessoa (so as maos) ou em terceira pessoa (executante visto de tras e de cima): tecla T ou botao
+  const [tp, setTp] = useState<0 | 1>(() => { try { return localStorage.getItem('simulador-baleeiras.visao') === '3' ? 1 : 0 } catch { return 0 } })
+  useEffect(() => { M.tp = tp; try { localStorage.setItem('simulador-baleeiras.visao', tp ? '3' : '1') } catch { /* sem armazenamento */ } }, [tp])
+  const visao = () => setTp(v => (v ? 0 : 1))
+  // tela cheia: esconde a barra de endereco, as abas e os favoritos do navegador. O navegador so aceita o pedido a partir
+  // de um clique ou tecla, entao ela entra sozinha no primeiro clique na pagina (uma vez por abertura) e pelo botao
+  const [cheia, setCheia] = useState(false)
+  const telaCheia = (liga?: boolean) => { const on = !!document.fullscreenElement, quer = liga ?? !on
+    try { if (quer && !on) void document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); else if (!quer && on) void document.exitFullscreen().catch(() => {}) } catch { /* navegador sem tela cheia */ } }
+  useEffect(() => {
+    const muda = () => setCheia(!!document.fullscreenElement)
+    let feito = false
+    const primeiro = () => { if (feito) return; feito = true
+      let quer = true; try { quer = localStorage.getItem('simulador-baleeiras.cheia') !== '0' } catch { /* sem armazenamento */ }
+      if (quer && !navigator.webdriver) telaCheia(true) }
+    document.addEventListener('fullscreenchange', muda); window.addEventListener('pointerdown', primeiro)
+    return () => { document.removeEventListener('fullscreenchange', muda); window.removeEventListener('pointerdown', primeiro) }
+  }, [])
+  const botaoCheia = () => { const vai = !document.fullscreenElement; try { localStorage.setItem('simulador-baleeiras.cheia', vai ? '1' : '0') } catch { /* idem */ } telaCheia(vai) }
   // Recomecar (botao na faixa do topo e tecla N): os equipamentos da manobra em curso voltam para a condicao inicial
   const [rec, setRec] = useState(0)
   const recRef = useRef(() => {})
   const [aviso, setAviso] = useState(true)
   const [hud, setHud] = useState({ h: 0, v: 0, sw: 0, pull: 0, keys: '', blocked: false })
-  const [anc, setAnc] = useState({ tx: { tie: false, plt: false, pv: false, tOpen: 0, press: 0, shots: 6, safe: false, elev: 0, ahts: -1, wait: false, voo: false, hit: false }, falta: 99, brake: 1, stopper: 1, pin: 1, cable: 1, area: false, power: false, view: 0, nq: 0, radio: '', fase: '', out: 0, msg: '', bad: false, i: 0, errs: 0, done: false, nome: '', keys: '', ctx: 'rota' as 'rota' | 'anchor' | 'raft' | 'boat' | 'tow' | 'ladder', rnome: '', li: 0, lerrs: 0, lout: 0, lmsg: '', lbad: false, lview: 0, lcap: '', ti: 0, terrs: 0, tout: 0, tmsg: '', tbad: false, tview: 0, tcap: '', those: false, tvalve: false, ri: 0, rerrs: 0, rdone: false, rmsg: '', rbad: false, rcap: '' })
+  const [anc, setAnc] = useState({ fg: { on: PECAS.map(() => false), sel: 0, msg: '', bad: false, visor: false, porta: false }, fm: { open: [false, false, false], sel: 0, msg: '', bad: false, hold: -1, near: -1, yaw: 0, elev: 0, hit: false }, tx: { tie: false, plt: false, pv: false, tOpen: 0, press: 0, shots: 6, safe: false, elev: 0, ahts: -1, wait: false, voo: false, hit: false }, falta: 99, brake: 1, stopper: 1, pin: 1, cable: 1, area: false, power: false, view: 0, nq: 0, radio: '', fase: '', out: 0, msg: '', bad: false, i: 0, errs: 0, done: false, nome: '', keys: '', ctx: 'rota' as 'rota' | 'anchor' | 'raft' | 'boat' | 'tow' | 'ladder' | 'foam' | 'fire' | 'monitor', rnome: '', li: 0, lerrs: 0, lout: 0, lmsg: '', lbad: false, lview: 0, lcap: '', ti: 0, terrs: 0, tout: 0, tmsg: '', tbad: false, tview: 0, tcap: '', those: false, tvalve: false, ri: 0, rerrs: 0, rdone: false, rmsg: '', rbad: false, rcap: '' })
   const [seed, setSeed] = useState(1)
   const [locked, setLocked] = useState(false)
   const viewRef = useRef<HTMLDivElement>(null)
@@ -132,7 +142,7 @@ export default function App() {
   }, [])
 
   const start = useCallback((m: Mode, i = 0) => {
-    jumpTo(m, i); if (m >= 3) { resetAnchor(); resetRafts(); resetTow(); resetLadder(true) } setMode(m); setScore(0); setErrors(0); setSeen([]); setSeed(Math.floor(Math.random() * 1e6))
+    jumpTo(m, i); if (m >= 3) { resetAnchor(); resetRafts(); resetTow(); resetLadder(true) } setMode(m); setScore(0); setErrors(0); setSeed(Math.floor(Math.random() * 1e6))
     t0.current = performance.now(); setScreen('run'); enter(m, i)
   }, [enter])
 
@@ -169,14 +179,13 @@ export default function App() {
   useEffect(() => {
     if (screen !== 'run') return
     const id = setInterval(() => { const p = pose(); if (R.keys.w || R.keys.a || R.keys.s || R.keys.d) { andou.current += 0.12; if (andou.current > 6) setDica(false) } setHud({ h: p.toWater, v: M.speed * 60, sw: M.swing, pull: M.pull, keys: (['w', 'a', 's', 'd'] as const).filter(k => R.keys[k]).join(''), blocked: M.blocked })
-      const pr = ladPrompt() ?? towPrompt() ?? prompt(), free = R.step?.kind === 'free'
+      const pr = ladPrompt() ?? towPrompt() ?? monPrompt() ?? foamPrompt() ?? firePrompt() ?? prompt(), free = R.step?.kind === 'free'
       const boat = free && Math.abs(M.py) < 0.4 && Math.hypot(M.px - BOAT_HP[0], M.pz - BOAT_HP[1]) < 1.8
       nearBoat.current = boat
-      const ctx = !free ? 'rota' : boat ? 'boat' : RB.near || RB.busy ? 'raft' : LD.near >= 0 ? 'ladder' : TW.near ? 'tow' : M.px > 8.6 && Math.abs(M.py - DECK_B) < 0.4 ? 'anchor' : 'rota'
-      setAnc({ tx: towHud(), falta: ALVO - A.out, brake: A.brake, stopper: A.stopperT, pin: A.pinT, cable: A.cableT, area: A.area, power: A.power, view: A.view, nq: A.nq, radio: A.radio, fase: ctx === 'anchor' ? ferro().fase : '', out: A.out, msg: A.msg, bad: A.bad, i: A.i, errs: A.errs, done: A.done, ctx, ri: RB.i, rerrs: RB.errs, rdone: RB.done, rmsg: RB.msg, rbad: RB.bad, rcap: RB.cap, rnome: RB.nome, li: LADS[Math.max(0, LD.near)].i, lerrs: LADS[Math.max(0, LD.near)].errs, lout: LADS[Math.max(0, LD.near)].out, lmsg: LADS[Math.max(0, LD.near)].msg, lbad: LADS[Math.max(0, LD.near)].bad, lview: LD.view, lcap: LD.desc >= 0 ? LD.cap : '', ti: TW.i, terrs: TW.errs, tout: TW.out, tmsg: TW.msg, tbad: TW.bad, tview: TW.view, tcap: tug().cap, those: TW.hose, tvalve: TW.valveT > 0,
+      const ctx = !free ? 'rota' : boat ? 'boat' : RB.near || RB.busy ? 'raft' : LD.near >= 0 ? 'ladder' : TW.near ? 'tow' : FM.hold >= 0 || FM.monNear >= 0 ? 'monitor' : FM.near ? 'foam' : FG.near >= 0 ? 'fire' : M.px > 8.6 && Math.abs(M.py - DECK_B) < 0.4 ? 'anchor' : 'rota'
+      setAnc({ fg: { on: [...FG.on], sel: FG.sel, msg: FG.msg, bad: FG.bad, visor: FG.visor, porta: FG.near >= 0 && FG.aberta[FG.near] }, fm: { open: [...FM.open], sel: FM.sel, msg: FM.msg, bad: FM.bad, hold: FM.hold, near: FM.monNear, yaw: FM.hold >= 0 ? Math.atan2(Math.sin(FM.aim[FM.hold].yaw - FM.base[FM.hold]), Math.cos(FM.aim[FM.hold].yaw - FM.base[FM.hold])) : 0, elev: FM.hold >= 0 ? FM.aim[FM.hold].elev : 0, hit: FM.hold >= 0 && !!FM.hit[FM.hold] }, tx: towHud(), falta: ALVO - A.out, brake: A.brake, stopper: A.stopperT, pin: A.pinT, cable: A.cableT, area: A.area, power: A.power, view: A.view, nq: A.nq, radio: A.radio, fase: ctx === 'anchor' ? ferro().fase : '', out: A.out, msg: A.msg, bad: A.bad, i: A.i, errs: A.errs, done: A.done, ctx, ri: RB.i, rerrs: RB.errs, rdone: RB.done, rmsg: RB.msg, rbad: RB.bad, rcap: RB.cap, rnome: RB.nome, li: LADS[Math.max(0, LD.near)].i, lerrs: LADS[Math.max(0, LD.near)].errs, lout: LADS[Math.max(0, LD.near)].out, lmsg: LADS[Math.max(0, LD.near)].msg, lbad: LADS[Math.max(0, LD.near)].bad, lview: LD.view, lcap: LD.desc >= 0 ? LD.cap : '', ti: TW.i, terrs: TW.errs, tout: TW.out, tmsg: TW.msg, tbad: TW.bad, tview: TW.view, tcap: tug().cap, those: TW.hose, tvalve: TW.valveT > 0,
         nome: !free ? '' : boat ? 'Baleeira nº 2 · guincho e turco' : RB.near ? 'Balsa salva-vidas' : pr?.nome ?? '', keys: boat ? 'E: descida pelo convés (procedimento do MCB) · C: abandono em emergência' : RB.near ? 'teclas 1 a 5: escolha a ação no painel · N: recomeçar a manobra' : pr?.keys ?? '' })
-      setLocal(R.step?.cam.frame === 'boat' ? 'Baleeira nº 2' : placeName(M.px, M.py, M.pz))
-      if (R.step?.kind === 'free') setSeen(v => { const add = PONTOS.filter(q => !v.includes(q.id) && q.hit(M.px, M.py, M.pz)).map(q => q.id); return add.length ? [...v, ...add] : v }) }, 120)
+      setLocal(R.step?.cam.frame === 'boat' ? 'Baleeira nº 2' : placeName(M.px, M.py, M.pz)) }, 120)
     return () => clearInterval(id)
   }, [screen])
 
@@ -198,6 +207,7 @@ export default function App() {
       if (!e.repeat && (e.code === 'KeyI' || e.key === 'i' || e.key === 'I') && EQ.near) { if (document.pointerLockElement) document.exitPointerLock(); setFoto({ id: EQ.near, i: 0 }); return }
       if (e.key === 'Tab') { e.preventDefault(); if (!e.repeat) { setPainel(v => !v); setLimpa(false) } return }
       if (!e.repeat && (e.code === 'KeyH' || e.key === 'h' || e.key === 'H')) { setLimpa(v => !v); return }
+      if (!e.repeat && e.code === 'KeyT') { visao(); return }
       if (e.key === 'F1') { e.preventDefault(); if (document.pointerLockElement) document.exitPointerLock(); setAjuda(v => !v); return }
       if (e.key === 'Escape') setAjuda(false)
       const mv = moveKey(e)
@@ -205,16 +215,17 @@ export default function App() {
       if (e.key === 'Shift') R.keys.run = true
       wake()
       if (/^[1-4]$/.test(e.key)) keyRef.current.pick(Number(e.key) - 1)
-      if (/^[1-5]$/.test(e.key) && R.step?.kind === 'free') pickRaft(Number(e.key) - 1)
-      if (!e.repeat && (e.code === 'KeyV' || e.key === 'v' || e.key === 'V') && R.step?.kind === 'free') { if (LD.near >= 0) { A.view = 0; nextLadView() } else if (TW.near) { A.view = 0; nextTowView() } else if (M.px > 8.6 && Math.abs(M.py - DECK_B) < 0.4) nextView(); else A.view = 0 }
+      if (/^[1-3]$/.test(e.key) && FM.near) foamSel(Number(e.key) - 1)
+      else if (/^[1-5]$/.test(e.key) && R.step?.kind === 'free') pickRaft(Number(e.key) - 1)
+      if (!e.repeat && (e.code === 'KeyV' || e.key === 'v' || e.key === 'V') && R.step?.kind === 'free') { if (LD.near >= 0) { A.view = 0; nextLadView() } else if (TW.near) { A.view = 0; nextTowView() } else if (M.px > 8.6 && Math.abs(M.py - DECK_B) < 0.4) nextView(); else { A.view = 0; fireVisor() } }
       if (!e.repeat && (e.code === 'KeyN' || e.key === 'n' || e.key === 'N') && R.step?.kind === 'free') recRef.current()
       if (e.key === 'Enter') { keyRef.current.enter(); e.preventDefault() }
       if ((e.code === 'KeyQ' || e.key === 'q' || e.key === 'Q') && document.pointerLockElement) document.exitPointerLock()
       if (e.code === 'KeyR' || e.key === 'r' || e.key === 'R') R.home = true
       if (!e.repeat && e.code === 'KeyB') towKey('b', true)
       if (!e.repeat && e.code === 'KeyG') towKey('g', true)
-      if (!e.repeat && (e.code === 'KeyE' || e.key === 'e' || e.key === 'E')) { if (nearBoat.current) keyRef.current.go(1); else if (LD.near >= 0) ladAct(true); else if (TW.near) towAct(1, true); else act(1, true) }
-      if (!e.repeat && (e.code === 'KeyC' || e.key === 'c' || e.key === 'C')) { if (nearBoat.current) keyRef.current.go(2); else if (LD.desc >= 0) ladUp(); else if (TW.near) towAct(-1, true); else act(-1, true) }
+      if (!e.repeat && (e.code === 'KeyE' || e.key === 'e' || e.key === 'E')) { if (nearBoat.current) keyRef.current.go(1); else if (LD.near >= 0) ladAct(true); else if (TW.near) towAct(1, true); else if (FM.hold >= 0 || FM.monNear >= 0) monHold(); else if (FM.near) foamAct(1); else if (FG.near >= 0) fireAct(1); else act(1, true) }
+      if (!e.repeat && (e.code === 'KeyC' || e.key === 'c' || e.key === 'C')) { if (nearBoat.current) keyRef.current.go(2); else if (LD.desc >= 0) ladUp(); else if (TW.near) towAct(-1, true); else if (FM.near) foamAct(-1); else if (FG.near >= 0) fireAct(-1); else act(-1, true) }
       if (R.step?.kind !== 'hold') return
       if (e.code === 'Space' || e.key === ' ') { M.pull = 1; e.preventDefault() }
       if (e.code === 'KeyF' || e.key === 'f' || e.key === 'F') M.pull = 2
@@ -257,7 +268,8 @@ export default function App() {
     const isLocked = () => document.pointerLockElement === viewRef.current
     const change = () => { setLocked(isLocked()); if (!isLocked()) M.pull = 0 }
     const move = (e: MouseEvent) => { if (!isLocked()) return; R.look.yaw += e.movementX * 0.0024; R.look.pitch -= e.movementY * 0.0024 }
-    const down = (e: MouseEvent) => { if (isLocked() && R.step?.kind === 'hold') M.pull = e.button === 2 ? 2 : 1 }
+    const down = (e: MouseEvent) => { if (isLocked() && R.step?.kind === 'hold') M.pull = e.button === 2 ? 2 : 1
+      if (isLocked() && e.button === 0 && FG.near >= 0 && FG.aberta[FG.near]) PICK.req = [0, 0] }      // armario aberto: clique na peca sob a mira
     const up = () => { if (isLocked()) M.pull = 0 }
     const menu = (e: Event) => { if (isLocked()) e.preventDefault() }
     document.addEventListener('pointerlockchange', change); document.addEventListener('mousemove', move)
@@ -272,7 +284,9 @@ export default function App() {
   // olhar em volta arrastando (quando o mouse nao esta preso)
   const drag = useRef<{ x: number; y: number } | null>(null)
   const onDown = (e: React.PointerEvent) => { drag.current = { x: e.clientX, y: e.clientY }; moved.current = 0; window.focus() }
+  const ndc = (e: { clientX: number; clientY: number }): [number, number] | null => { const r = viewRef.current?.getBoundingClientRect(); return r ? [((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1] : null }
   const onMove = (e: React.PointerEvent) => {
+    PICK.mouse = document.pointerLockElement ? null : ndc(e)
     if (!drag.current || document.pointerLockElement) return
     moved.current += Math.abs(e.clientX - drag.current.x) + Math.abs(e.clientY - drag.current.y)
     R.look.yaw += (e.clientX - drag.current.x) * 0.004
@@ -280,7 +294,9 @@ export default function App() {
     drag.current = { x: e.clientX, y: e.clientY }
   }
   const moved = useRef(0)
-  const onUp = () => {
+  const onUp = (e: React.PointerEvent) => {
+    // clique sem arrastar com o armario das palamentas aberto: veste a peca clicada (o mouse fica solto)
+    if (drag.current && moved.current < 4 && screen === 'run' && !document.pointerLockElement && FG.near >= 0 && FG.aberta[FG.near]) { PICK.req = ndc(e); drag.current = null; return }
     // clique sem arrastar: prende o mouse na cena
     if (drag.current && moved.current < 4 && screen === 'run' && !document.pointerLockElement) {
       try { const r = viewRef.current?.requestPointerLock() as unknown; if (r instanceof Promise) r.catch(() => {}) } catch { /* navegador sem suporte: segue no arrastar */ }
@@ -297,7 +313,8 @@ export default function App() {
   // faixa do topo, etiquetas de estado e aviso da manobra em curso
   const livre = phase === 'free', ctx = anc.ctx
   const precisa = !livre || ctx === 'raft' || ctx === 'boat'          // perguntas e escolhas: o painel nao pode ficar escondido
-  const mostra = precisa || (painel && !limpa)
+  const temPainel = precisa || (ctx !== 'rota' && ctx !== 'foam' && ctx !== 'fire' && ctx !== 'monitor')                          // andando pelo navio, fora de uma manobra, nao ha painel
+  const mostra = precisa || (painel && !limpa && temPainel)
   const man = !livre ? { t: NOME[mode].split(':')[0], i: idx, n: steps.length, fim: false, feito: step?.title ?? '' }
     : ctx === 'anchor' ? { t: 'Guincho de âncora', i: anc.i, n: PASSOS.length, fim: anc.done, feito: anc.i ? PASSOS[anc.i - 1].t : '' }
     : ctx === 'tow' ? { t: 'Cabo de reboque de emergência', i: anc.ti, n: PASSOS_REB.length, fim: anc.ti >= PASSOS_REB.length, feito: anc.ti ? PASSOS_REB[anc.ti - 1] : '' }
@@ -328,16 +345,25 @@ export default function App() {
       { l: 'Elevação', v: `${anc.tx.elev.toFixed(0)}°` }, { l: 'Botão preto', v: anc.tx.safe ? 'apertado' : 'solto', k: anc.tx.safe ? 'at' as const : undefined },
       { l: 'Disparos na ampola', v: String(anc.tx.shots) }] : []),
     { l: 'Erros', v: String(anc.terrs), k: anc.terrs ? 'bad' : undefined },
-  ] : ctx === 'ladder' ? [
+  ] : ctx === 'foam' ? CANHOES.map((n, i): Chip => ({ l: `Canhão de ${n.toLowerCase()}${anc.fm.sel === i ? ' ◂' : ''}`, v: anc.fm.open[i] ? 'aberto' : 'fechado', k: anc.fm.open[i] ? 'at' : 'ok' }))
+  : ctx === 'monitor' ? (() => { const i = anc.fm.hold >= 0 ? anc.fm.hold : anc.fm.near, g = (v: number) => Math.round((v * 180) / Math.PI)
+      return [{ l: 'Canhão', v: CANHOES[i]?.toLowerCase() ?? '' }, { l: 'Manopla', v: anc.fm.hold >= 0 ? 'na mão' : 'solta', k: anc.fm.hold >= 0 ? 'at' as const : undefined },
+        { l: 'Água', v: anc.fm.open[i] ? 'aberta' : 'fechada', k: anc.fm.open[i] ? 'at' as const : 'ok' as const },
+        ...(anc.fm.hold >= 0 ? [{ l: 'Giro', v: `${Math.abs(g(anc.fm.yaw))}° ${anc.fm.yaw > 0.01 ? 'à esquerda' : anc.fm.yaw < -0.01 ? 'à direita' : 'no centro'}` }, { l: 'Elevação', v: `${g(anc.fm.elev)}°` },
+          { l: 'Jato', v: !anc.fm.open[i] ? 'sem água' : anc.fm.hit ? 'sobre o helideck' : 'fora do helideck', k: anc.fm.open[i] ? (anc.fm.hit ? 'ok' as const : 'bad' as const) : undefined }] : [])] as Chip[] })()
+  : ctx === 'fire' ? [{ l: 'Porta do armário', v: anc.fg.porta ? 'aberta' : 'fechada', k: anc.fg.porta ? 'at' : undefined }, ...PECAS.map((q, i): Chip => ({ l: q.n, v: anc.fg.on[i] ? (q.id === 'capacete' ? (anc.fg.visor ? 'vestido, viseira abaixada' : 'vestido, viseira levantada') : 'vestida') : 'na prateleira', k: anc.fg.on[i] ? 'ok' : undefined })), { l: 'Palamentado', v: anc.fg.on.every(Boolean) ? 'completo' : `${anc.fg.on.filter(Boolean).length} de ${PECAS.length}`, k: anc.fg.on.every(Boolean) ? 'ok' : 'at' }]
+  : ctx === 'ladder' ? [
     { l: 'Escada arriada', v: `${anc.lout.toFixed(1)} de ${LEN.toFixed(1)} m` }, { l: 'Erros', v: String(anc.lerrs), k: anc.lerrs ? 'bad' : undefined },
   ] : ctx === 'raft' ? [{ l: 'Erros', v: String(anc.rerrs), k: anc.rerrs ? 'bad' : undefined }] : []
   const av = !livre || mostra ? null : ctx === 'anchor' ? { t: [anc.radio, anc.msg, anc.done ? `Manobra concluída com ${anc.errs} erro(s). N recomeça.` : ''].filter(Boolean).join(' · '), bad: anc.bad }
-    : ctx === 'tow' ? { t: anc.tmsg, bad: anc.tbad } : ctx === 'ladder' ? { t: anc.lmsg, bad: anc.lbad } : null
+    : ctx === 'foam' || ctx === 'monitor' ? { t: anc.fm.msg, bad: anc.fm.bad } : ctx === 'fire' ? { t: anc.fg.msg, bad: anc.fg.bad } : ctx === 'tow' ? { t: anc.tmsg, bad: anc.tbad } : ctx === 'ladder' ? { t: anc.lmsg, bad: anc.lbad } : null
   const avT = av?.t ?? '', avBad = !!av?.bad
   // aviso de passo certo some sozinho; o de passo errado fica ate o proximo
   useEffect(() => { setAviso(true); if (!avT || avBad) return; const id = setTimeout(() => setAviso(false), 8000); return () => clearTimeout(id) }, [avT, avBad])
   recRef.current = () => {
     if (!livre) { start(mode); return }
+    if (ctx === 'foam' || ctx === 'monitor') { resetFoam(); setRec(Date.now()); return }
+    if (ctx === 'fire') { resetFire(); setRec(Date.now()); return }
     if (ctx === 'raft' || RB.near) resetRack(); else if (ctx === 'ladder' || LD.near >= 0) resetLadder(); else if (ctx === 'tow' || TW.near) resetTow(); else if (ctx === 'anchor') resetAnchor(); else return
     setGesture('idle'); setRec(Date.now())
   }
@@ -378,17 +404,28 @@ export default function App() {
             </div>}
             <div className="lado"><div className="tools">
               {limpa ? <button className="mini" onClick={() => setLimpa(false)} title="Mostrar os menus (H)">Menus · H</button> : <>
-                {mode >= 3 ? <span>Locais <b>{seen.length} de {PONTOS.length}</b></span> : <span>Pontos <b>{score}</b></span>}
+                {mode < 3 && <span>Pontos <b>{score}</b></span>}
+                <span className="eqwrap">
+                  <button className="mini" onClick={() => { if (document.pointerLockElement) document.exitPointerLock(); setEqMenu(v => !v) }} title="Pular direto para um equipamento com interação">Equipamentos ▾</button>
+                  {eqMenu && <div className="eqlist" onPointerDown={e => e.stopPropagation()}>
+                    {[...new Set(SALTOS.map(q => q.grupo))].map(g => <div key={g}>
+                      <h4>{g}</h4>
+                      {SALTOS.filter(q => q.grupo === g).map(q => <button key={q.nome} onClick={() => { if (mode < 3) start(3); JMP.req = destino(q); setEqMenu(false); setLimpa(false) }}>{q.nome}</button>)}
+                    </div>)}
+                  </div>}
+                </span>
                 <button className="mini" onClick={() => setDados(true)}>Dados</button>
                 <button className="mini" onClick={() => { if (document.pointerLockElement) document.exitPointerLock(); andou.current = 0; setDica(true); setAjuda(true) }} title="Teclas e ajuda (F1)">?</button>
-                {!precisa && <button className="mini" onClick={() => setPainel(v => !v)} title="Abrir ou recolher o painel (Tab)">{painel ? 'Recolher ›' : '‹ Painel'}</button>}
+                {!precisa && temPainel && <button className="mini" onClick={() => setPainel(v => !v)} title="Abrir ou recolher o painel (Tab)">{painel ? 'Recolher ›' : '‹ Painel'}</button>}
+                <button className="mini" onClick={visao} title="Trocar entre primeira e terceira pessoa (T)">{tp ? '3ª pessoa' : '1ª pessoa'} · T</button>
+                <button className="mini" onClick={botaoCheia} title="Tela cheia: esconde a barra de endereço, as abas e os favoritos do navegador (F11 faz o mesmo)">{cheia ? 'Sair da tela cheia' : 'Tela cheia'}</button>
                 <button className="mini" onClick={() => setLimpa(true)} title="Esconder os menus (H)">Tela limpa</button>
                 {mode < 3 && <button className="mini" onClick={() => start(3)}>Sair da manobra</button>}
               </>}
             </div></div>
           </div>
           <div className="bar"><i style={{ width: `${(man ? man.i / man.n : 0) * 100}%` }} /></div>
-          {!precisa && !limpa && <button className={`aba ${painel ? 'on' : ''}`} onClick={() => setPainel(v => !v)} title="Abrir ou recolher o painel (Tab)">{painel ? '›' : '‹'}</button>}
+          {!precisa && temPainel && !limpa && <button className={`aba ${painel ? 'on' : ''}`} onClick={() => setPainel(v => !v)} title="Abrir ou recolher o painel (Tab)">{painel ? '›' : '‹'}</button>}
 
           {/* painel completo: fica recolhido fora da tela; abre pela aba lateral ou por Tab. Perguntas e escolhas aparecem sempre */}
           <div className={`side ${mostra ? '' : 'fora'}`}>
@@ -444,14 +481,6 @@ export default function App() {
                   <button className="opt" onClick={() => start(1)}><i>E</i>Descida pelo convés: procedimento do Mestre de Cabotagem ({MODO1.length} passos)</button>
                   <button className="opt" onClick={() => start(2)}><i>C</i>Abandono em emergência: acionamento remoto pelo timoneiro ({MODO2.length} passos)</button>
                 </div>
-              </>
-            )}
-            {phase === 'free' && anc.ctx === 'rota' && (
-              <>
-                <h2>Ande pelo navio até um ponto de manobra</h2>
-                <ul className="rota">
-                  {PONTOS.map(q => <li key={q.id} className={seen.includes(q.id) ? 'ok' : ''}>{q.label}</li>)}
-                </ul>
               </>
             )}
             {phase !== 'hold' && phase !== 'free' && (
@@ -565,7 +594,9 @@ export default function App() {
               <tr><td><b>E · C</b></td><td>agir no equipamento ao alcance das mãos</td></tr>
               <tr><td><b>1 a 5 · Enter</b></td><td>responder e continuar</td></tr>
               <tr><td><b>V · N · I</b></td><td>trocar a câmera · recomeçar a manobra · foto real</td></tr>
+              <tr><td><b>T</b></td><td>troca a visão: primeira pessoa (só as mãos) ou terceira pessoa (executante visto de trás e de cima)</td></tr>
               <tr><td><b>Tab · H · F1</b></td><td>painel completo · tela limpa · esta ajuda</td></tr>
+              <tr><td><b>F11</b></td><td>tela cheia do navegador (entra sozinha no primeiro clique; o botão Tela cheia liga e desliga)</td></tr>
             </tbody></table>
             {livre && AJUDA[ctx] && <p>{AJUDA[ctx]}</p>}
             <button className="go" onClick={() => setAjuda(false)}>Fechar</button>

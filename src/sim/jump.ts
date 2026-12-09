@@ -1,0 +1,44 @@
+import { ARMARIOS, BOAT_HP, BRF, DECK_B, HL, MON, PLATS, PLAT_H, blocked, floorAt } from './nav'
+import { RACKS, rackHP } from './raft'
+import { TARGETS } from './anchor'
+import { PLT, TOW } from './tow'
+import { EQUIP } from './equip'
+import { CAIXAS } from './heli'
+
+// Lista "Equipamentos" do menu (Gilney, 09/12/2026): todos os equipamentos com interacao. Ao escolher um, o executante
+// pula para junto dele, de frente para o equipamento, ja no modo livre, pronto para comecar a interacao.
+// O ponto de parada e procurado em volta do equipamento: o lugar mais proximo que tenha piso e nao esteja obstruido.
+export interface Salto { grupo: string; nome: string; deck: number; c: [number, number]; d?: number; em?: [number, number] }
+const eq = (id: string) => EQUIP.find(e => e.id === id)!
+const doEquip = (grupo: string, id: string, nome?: string): Salto => { const e = eq(id); return { grupo, nome: nome ?? e.nome, deck: e.deck, c: e.c, d: e.r + 0.45 } }
+export const SALTOS: Salto[] = [
+  { grupo: 'Baleeira', nome: 'Baleeira nº 2 · guincho e turco', deck: 0, c: [BOAT_HP[0], BOAT_HP[1] + 1.7], em: BOAT_HP },
+  // balsas: o ponto de manobra de cada berco (rackHP), de frente para o costado
+  ...[false, true].flatMap(sb => RACKS.map((x, k): Salto => { const em = rackHP(x, sb); return { grupo: 'Balsas salva-vidas', nome: `Berço das balsas · ${sb ? 'boreste' : 'bombordo'} · ${['quina de ré', 'meio', 'vante'][k]}`, deck: DECK_B, c: [x, em[1] + (sb ? -2 : 2)], em } })),
+  doEquip('Escada quebra-peito', 'lad-bb'), doEquip('Escada quebra-peito', 'lad-be'),
+  // guincho de ancora: cada elemento de manobra (mesmos pontos de anchor.ts); vale o que estiver mais perto do executante
+  ...(['box', 'wheel', 'lever', 'stopper', 'pin', 'cable', 'wash', 'area'] as const).map((id): Salto => { const t = TARGETS.find(q => q.id === id)!; return { grupo: 'Guincho de âncora', nome: t.nome, deck: DECK_B, c: t.p, d: id === 'area' ? 0 : 0.55 } }),
+  { grupo: 'Cabo de reboque de emergência', nome: 'Válvula de ar comprimido (no piso)', deck: DECK_B, c: TOW.valve, d: 0.6 },
+  { grupo: 'Cabo de reboque de emergência', nome: 'Guincho do cabo de reboque · manete', deck: DECK_B, c: [TOW.pivot[0], TOW.pivot[2]], em: TOW.stand },
+  { grupo: 'Cabo de reboque de emergência', nome: 'Cabo mensageiro e retinida', deck: DECK_B, c: PLT.tie, d: 0.6 },
+  { grupo: 'Cabo de reboque de emergência', nome: 'Lança-retinida pneumático (projétil PL T 150)', deck: DECK_B, c: TOW.lead, em: PLT.stand },
+  ...ARMARIOS.map((c, i): Salto => ({ grupo: 'Helideck', nome: `Armário das palamentas de combate a incêndio · ${i ? 'boreste' : 'bombordo'}`, deck: BRF, c, em: [c[0] - 1.5, c[1]] })),
+  ...PLATS.map((q, i): Salto => ({ grupo: 'Helideck', nome: `Manopla do canhão de ${['proa', 'BE', 'BB'][i]} (no estrado)`, deck: HL + PLAT_H, c: MON[i], em: q.c })),
+  ...CAIXAS.map((c, i): Salto => ({ grupo: 'Helideck', nome: `Caixa de botoeiras dos canhões · patamar de ${['boreste', 'bombordo', 'proa'][i]}`, deck: HL, c, d: 1.15 })),
+]
+/** Onde parar e para onde olhar: [x, y, z, yaw]. */
+export function destino(s: Salto): [number, number, number, number] {
+  const [cx, cz] = s.c
+  let p: [number, number] | null = s.em ?? null
+  if (!p) {
+    const d0 = s.d ?? 1
+    busca: for (const d of [d0, d0 + 0.3, d0 - 0.3, d0 + 0.6, d0 + 0.9, 0.5, d0 + 1.3]) { if (d < 0) continue
+      for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, h = floorAt(x, z, s.deck)
+        if (h !== null && Math.abs(h - s.deck) < 0.3 && !blocked(x, z, h, x + 99, z)) { p = [x, z]; break busca }
+        if (d === 0) break } }
+  }
+  p ??= [cx, cz]
+  const yaw = Math.hypot(cx - p[0], cz - p[1]) > 0.05 ? Math.atan2(cz - p[1], cx - p[0]) : 0
+  return [p[0], s.deck, p[1], yaw]
+}
+export const J = { req: null as [number, number, number, number] | null }

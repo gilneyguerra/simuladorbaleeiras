@@ -2,7 +2,12 @@ import { useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { M, R, pose, stepSim } from '../sim/state'
-import { DECK_B, blocked, floorAt, nearestFloor } from '../sim/nav'
+import { DECK_B, blocked, floorAt, nearestFloor, BEAM, XFB, BOW_LEN, bowHalf } from '../sim/nav'
+import { F as FM, monAim, stepFoam } from '../sim/heli'
+import { HL, MON, PLATS, PLAT_H } from '../sim/nav'
+import { stepFire } from '../sim/fire'
+import { ceilAt } from '../sim/nav'
+import { J as JMP } from '../sim/jump'
 import { A, SEABED, ferro, stepAnchor } from '../sim/anchor'
 import { AX, AZ, LOCKER } from './Bow'
 import { hawseCam } from './Tow'
@@ -42,18 +47,25 @@ export function Rig() {
   const lastFrame = useRef<string>('world')
   const free = useRef({ on: false, yaw: 0, pitch: 0, floor: 0, step: '' })
   const memo = useRef({ lido: false, t: 0 })
+  const tpD = useRef(4.2)
+  const tetoY = useRef(99), tpC = useRef(4.2), holdPrev = useRef(-1)
   ;(window as unknown as { __tow?: unknown }).__tow = { n: TOW.n, plt: PLT.stand, tie: PLT.tie, valve: TOW.valve, lever: TOW.stand }
-  ;(window as unknown as { __sim?: unknown }).__sim = { pos: pos.current, free: free.current, info: gl.info, raft: RB, anc: A, snd: sfx.estado,   // leitura para testes
+  ;(window as unknown as { __sim?: unknown }).__sim = { floorAt, foam: FM, pos: pos.current, free: free.current, info: gl.info, raft: RB, anc: A, snd: sfx.estado,   // leitura para testes
     // auxilio de teste: leva o executante a um ponto (piso mais proximo de y), olhando na direcao yaw
     tp: (x: number, y: number, z: number, yaw = Math.PI) => { const f = free.current; pos.current.set(x, nearestFloor(x, z, y) + EYE, z); f.on = true; f.step = R.step?.id ?? ''; f.yaw = yaw; f.pitch = -0.25; f.floor = pos.current.y - EYE } }
   useFrame((_, dtRaw) => {
     const dt = Math.min(dtRaw, 0.1)
+    // salto do menu Equipamentos: so no modo livre (o pedido espera a manobra em curso ser encerrada)
+    if (JMP.req && R.step?.kind === 'free') { const [x, y, z, yaw] = JMP.req, f = free.current; JMP.req = null
+      pos.current.set(x, nearestFloor(x, z, y) + EYE, z); f.on = true; f.step = R.step.id; f.yaw = yaw; f.pitch = -0.12; f.floor = pos.current.y - EYE; A.view = 0 }
     const mov0 = M.swing + M.drop
     stepSim(dt)
     sfx.winch(Math.abs(M.swing + M.drop - mov0) > 1e-6)      // guincho da baleeira: toca enquanto ela arria ou e icada
     stepAnchor(dt)
     stepRaft()
     stepTow(dt)
+    stepFoam(dt)
+    stepFire(dt)
     stepLadder(dt)
     const st = R.step, cam = st?.cam, f = free.current, k = R.keys
     // ---- retomada depois de atualizar o navegador: o local e a direcao do olhar ficam guardados no navegador ----
@@ -86,7 +98,7 @@ export function Rig() {
       let mx = 0, mz = 0
       if (k.w) { mx += fx; mz += fz } if (k.s) { mx -= fx; mz -= fz }
       if (k.d) { mx += fz; mz -= fx } if (k.a) { mx -= fz; mz += fx }
-      if (A.view || RB.busy || TW.view || LD.view || LD.desc >= 0) { mx = 0; mz = 0 }      // em corte de camera o executante nao anda
+      if (A.view || RB.busy || TW.view || LD.view || LD.desc >= 0 || FM.hold >= 0) { mx = 0; mz = 0 }      // em corte de camera o executante nao anda
       const len = Math.hypot(mx, mz), x0 = pos.current.x, z0 = pos.current.z
       if (len > 0) {
         const v = ((k.run ? 4.2 : 2.3) * dt) / len, p = pos.current
@@ -117,6 +129,12 @@ export function Rig() {
       M.bob = 0.035 * M.walkAmp * Math.abs(Math.sin(M.walkPhase))
       M.yaw = f.yaw; M.pitch = f.pitch
       dir.set(Math.cos(f.pitch + M.kick) * fx, Math.sin(f.pitch + M.kick), Math.cos(f.pitch + M.kick) * fz)
+      // manopla do canhao (Gilney, 09/12/2026): o executante fica de pe no estrado, atras do canhao, e ve com os proprios olhos;
+      // o jato vai para onde ele olha. Ao segurar, ele se posiciona no meio do estrado.
+      if (FM.hold >= 0 && holdPrev.current !== FM.hold) { const q = PLATS[FM.hold]; pos.current.x = q.c[0] + q.u[0] * 0.4; pos.current.z = q.c[1] + q.u[1] * 0.4; f.floor = HL + PLAT_H
+        f.yaw = FM.aim[FM.hold].yaw; f.pitch = -0.2 }
+      holdPrev.current = FM.hold
+      if (FM.hold >= 0) monAim(f.yaw, f.pitch, pos.current.y)
       const rc = raftCut()
       if (rc) {                    // manobra da balsa: olhar dirigido a peca ou corte externo
         if (rc.p) want.set(...rc.p); else want.copy(pos.current)
@@ -142,9 +160,34 @@ export function Rig() {
         else { want.set(LOCKER.x1 - 0.3, LOCKER.y0 + 4.4, LOCKER.z1 - 0.3); dir.set(LOCKER.x0 + 1.2 - want.x, LOCKER.y0 + 3.0 - want.y, LOCKER.z0 + 1.6 - want.z) }      // paiol da amarra
         cutLook(camera, want, dir.normalize()); return
       }
+      // ---- visao em terceira pessoa: a camera recua e sobe atras do executante, girando com o olhar; a troca e gradual ----
+      M.tpK += (M.tp - M.tpK) * Math.min(1, dt * 9); if (Math.abs(M.tp - M.tpK) < 0.002) M.tpK = M.tp
+      if (M.tpK > 0.002) {
+        // recuo maximo sem entrar em anteparas: dentro do contorno do navio, a camera so fica onde ha piso
+        let dmax = 4.2
+        for (let d = 0.6; d <= 4.2; d += 0.4) { const cx = pos.current.x - dir.x * d, cz = pos.current.z - dir.z * d
+          const dentro = cz < 0 && cz > -BEAM && cx < XFB + BOW_LEN && (cx < XFB || Math.abs(cz + BEAM / 2) < bowHalf(cx))
+          if (dentro && f.floor < 9 && floorAt(cx, cz, f.floor) === null) { dmax = Math.max(0.6, d - 0.4); break } }
+        tpD.current += (dmax - tpD.current) * Math.min(1, dt * 8)
+        // camera mais alta e olhando um pouco para baixo: o executante aparece inteiro, abaixo do centro da tela
+        // teto: a camera nunca sobe acima do conves que fica sobre o executante ou sobre ela mesma (Gilney, 09/12/2026);
+        // conferido tambem no meio do caminho, para a quina de um conves nao entrar na frente. Quando o teto atras fica abaixo
+        // da cabeca (subindo uma escada, com a cabeca ja no vao), a camera chega mais perto em vez de descer.
+        const tetoEm = (dd: number) => { let t = Infinity; for (const k of [0, 0.5, 1]) { const c = ceilAt(pos.current.x - dir.x * dd * k, pos.current.z - dir.z * dd * k, f.floor); if (c !== null) t = Math.min(t, c) } return t }
+        let d = tpD.current * M.tpK, teto = tetoEm(d)
+        while (d > 1.0 && teto - 0.45 < pos.current.y + 0.25) { d -= 0.4; teto = tetoEm(d) }
+        tpC.current += (d - tpC.current) * (d < tpC.current ? 1 : Math.min(1, dt * 4)); d = Math.min(d, tpC.current) > 0 ? Math.min(tpD.current * M.tpK, tpC.current) : d
+        const pt = f.pitch + M.kick - 0.2 * M.tpK
+        want.set(pos.current.x - dir.x * d, Math.max(f.floor + 0.35, pos.current.y - dir.y * d + 1.3 * M.tpK * Math.min(1, tpD.current / 2.5)), pos.current.z - dir.z * d)
+        tetoY.current += ((teto === Infinity ? 99 : teto - 0.45) - tetoY.current) * (teto - 0.45 < tetoY.current ? 1 : Math.min(1, dt * 4))
+        if (want.y > tetoY.current) want.y = Math.max(f.floor + 0.35, tetoY.current)
+        dir.set(Math.cos(pt) * fx, Math.sin(pt), Math.cos(pt) * fz)
+        lookAtSim(camera, want, dir); return
+      }
       lookAtSim(camera, pos.current, dir, M.bob)
       return
     }
+    M.tpK = 0
     M.walkAmp += (0 - M.walkAmp) * Math.min(1, dt * 8); M.bob = 0; M.blocked = false
     sfx.walk(0)
     M.px = pos.current.x; M.py = pos.current.y - EYE; M.pz = pos.current.z

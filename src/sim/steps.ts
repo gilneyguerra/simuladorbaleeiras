@@ -1,4 +1,6 @@
 import { T, M, type Gesture } from './state'
+import { BP, BOAT } from './dims'
+const HX = BP.hatch.x, EYE: [number, number, number] = [BP.helmX, 2.62, 0]
 
 type V3 = [number, number, number]
 export interface Cam { frame: 'world' | 'boat'; p: V3; t: V3; follow?: boolean; id?: string }
@@ -28,14 +30,14 @@ const C = {
   torreRe: W([-6.0, 1.6, -5.45], [-5.17, 1.45, -4.1]),
   guincho: W([-4.0, 1.6, -4.7], [-3.3, 0.95, -2.9]),
   tambor: W([-1.9, 1.5, -4.6], [-3.2, 0.7, -2.7]),
-  escotilha: W([0.6, 4.75, -4.55], [0.6, 4.1, -2.7]),
-  gatoProa: B([4.0, 3.25, -0.55], [5.17, 2.05, 0]),
+  escotilha: W([HX + 0.55, 4.8, -4.5], [HX, 4.2, -2.68]),
+  gatoProa: B([4.05, 2.95, -0.6], [5.17, BOAT.hookY + 0.05, 0]),
   peiaVante: W([6.9, 2.75, -3.9], [5.17, 3.95, -2.6]),
   fimCurso: W([-7.1, 1.75, -2.2], [-5.53, 2.5, -3.2]),
   borda: W([-8.6, 1.7, -1.3], [0, 0, 0], true),
-  timoneiro: B([-3.6, 2.6, 0], [3, 2.25, 0.25]),
+  timoneiro: B(EYE, [3, 2.3, 0.2]),
   cabine: B([-2.95, 2.02, 0.42], [2.2, 1.0, -0.15]),
-  liberacao: B([-3.6, 2.6, 0], [-3.25, 1.75, -0.8]),
+  liberacao: B(EYE, [BP.release[0] + 0.25, BP.release[1], BP.release[2] - 0.15]),
 }
 
 for (const [k, c] of Object.entries(C)) c.id = k
@@ -83,7 +85,7 @@ export const MODO1: Step[] = [
     src: `${VID}, 00:56 a 01:40; ${FD} p. 337, 343`,
   },
   {
-    id: 'm1-gatos', kind: 'quiz', poi: { f: 'world', p: [0.6, 4.05, -2.85] }, title: 'Travas de segurança dos gatos', cam: C.escotilha, gesture: 'reach', dur: 3.5,
+    id: 'm1-gatos', kind: 'quiz', poi: { f: 'world', p: [HX, 4.15, -2.8] }, title: 'Travas de segurança dos gatos', cam: C.escotilha, gesture: 'reach', dur: 3.5,
     q: 'Dentro da baleeira, o que o MCB retira nos gatos de proa e de popa?',
     opts: [
       { t: 'As travas de segurança dos gatos de proa e de popa (pinos com etiqueta amarela)', ok: true },
@@ -96,7 +98,7 @@ export const MODO1: Step[] = [
     src: `${VID}, 01:40 a 02:20`,
   },
   {
-    id: 'm1-manilha', kind: 'quiz', poi: { f: 'boat', p: [5.17, 2.12, 0] }, title: 'Manilha fora do gato', cam: C.gatoProa, gesture: 'both', dur: 3,
+    id: 'm1-manilha', kind: 'quiz', poi: { f: 'boat', p: [5.17, BOAT.hookY + 0.1, 0] }, title: 'Manilha fora do gato', cam: C.gatoProa, gesture: 'both', dur: 3,
     q: 'Junto ao gato, o que é preciso certificar antes da descida?',
     opts: [
       { t: 'Que a manilha do sistema de manutenção está fora do sistema de carga do gato', ok: true },
@@ -222,7 +224,7 @@ export const MODO2: Step[] = [
     src: `${FD} p. 111, 313`,
   },
   {
-    id: 'm2-embarque', kind: 'quiz', poi: { f: 'world', p: [0.6, 4.05, -2.85] }, title: 'Embarque', cam: C.escotilha, gesture: 'reach', dur: 3,
+    id: 'm2-embarque', kind: 'quiz', poi: { f: 'world', p: [HX, 4.15, -2.8] }, title: 'Embarque', cam: C.escotilha, gesture: 'reach', dur: 3,
     q: 'Como é feito o embarque?',
     opts: [
       { t: 'Pela escotilha lateral, do convés para dentro do barco; todos sentam e afivelam os cintos', ok: true },
@@ -248,7 +250,7 @@ export const MODO2: Step[] = [
     src: `${FD} p. 111`,
   },
   {
-    id: 'm2-motor', kind: 'quiz', poi: { f: 'boat', p: [-3.05, 2.42, -0.3] }, title: 'Partida do motor', cam: C.timoneiro, gesture: 'reach',
+    id: 'm2-motor', kind: 'quiz', poi: { f: 'boat', p: [BP.tower.x1 - 0.12, 2.36, -0.2] }, title: 'Partida do motor', cam: C.timoneiro, gesture: 'reach',
     q: 'Quem dá partida no motor, e quando?',
     opts: [
       { t: 'O timoneiro, ainda com a baleeira no turco, depois do embarque', ok: true },
@@ -274,7 +276,7 @@ export const MODO2: Step[] = [
     src: `${FD} p. 112`,
   },
   {
-    id: 'm2-cabo', kind: 'quiz', poi: { f: 'boat', p: [-3.12, 2.82, 0.02] }, title: 'Acionamento remoto', cam: C.timoneiro, gesture: 'handle',
+    id: 'm2-cabo', kind: 'quiz', poi: { f: 'boat', p: [BP.handle[0], BP.handle[1] + 0.1, BP.handle[2]] }, title: 'Acionamento remoto', cam: C.timoneiro, gesture: 'handle',
     q: 'Peias conferidas como retiradas. Como o timoneiro inicia a descida?',
     opts: [
       { t: 'Puxa o cabo de controle remoto para baixo com puxada leve: o freio levanta e o turco rebate', ok: true },
@@ -308,7 +310,7 @@ export const MODO2: Step[] = [
     src: `${FD} p. 112, 313`,
   },
   {
-    id: 'm2-gatos', kind: 'quiz', poi: { f: 'boat', p: [-3.2, 1.9, -0.62] }, title: 'Liberação dos gatos', cam: C.liberacao, gesture: 'reach', dur: 3,
+    id: 'm2-gatos', kind: 'quiz', poi: { f: 'boat', p: [BP.release[0] + 0.2, BP.release[1] + 0.05, BP.release[2]] }, title: 'Liberação dos gatos', cam: C.liberacao, gesture: 'reach', dur: 3,
     q: 'Baleeira na água. Qual é a sequência para liberar os gatos?',
     opts: [
       { t: 'Esperar a lingueta hidrostática aparecer, tirar a cinta de segurança, levantar a lingueta e puxar o braço de liberação todo para baixo', ok: true },
