@@ -28,7 +28,10 @@ export function ShipAft({ deckY }: { deckY: number }) {
       <Box s={[XFB - X0, WATER_Y + 0.5 - K, BEAM + 0.08]} p={[(XFB + X0) / 2, (WATER_Y + 0.5 + K) / 2, CL]} c={RED} rough={0.85} />
       {/* bloco do Pipe Deck, a re do casario (os tubos e as passarelas estao em Upper.tsx) */}
       <Box s={[35.9, 6.6 - 0.06 - deckY, 37.44]} p={[-53.85, (6.6 - 0.06 + deckY) / 2, CL]} c="#dfe3e6" rough={0.9} />
-      <Box s={[8.9, 6.6 - 0.06 - deckY, 31.12]} p={[-31.45, (6.6 - 0.06 + deckY) / 2, CL + 3.16]} c="#dfe3e6" rough={0.9} />
+      {/* a vante, o bloco nao cobre o conves do bote de resgate (Deck A, bombordo, de z = -5,4 ao costado): ali ficam o bote, o turco e a
+          passagem para tras da popa do bote, a ceu aberto sob o piso do Pipe Deck (correcao de Gilney, 10/12/2026) */}
+      <Box s={[8.9, 6.6 - 0.06 - deckY, 28.0]} p={[-31.45, (6.6 - 0.06 + deckY) / 2, -19.4]} c="#dfe3e6" rough={0.9} />
+      <Box s={[2.9, 6.6 - 0.06 - deckY, 3.12]} p={[-34.45, (6.6 - 0.06 + deckY) / 2, -3.84]} c="#dfe3e6" rough={0.9} />
       {/* subestrutura, drill floor e cabine do sondador */}
       {[86, 118].map(x => [-13, 13].map(z => <Box key={`${x}${z}`} s={[0.9, ty(36.5) - deckY, 0.9]} p={[tx(x), (ty(36.5) + deckY) / 2, CL + z]} c={STEEL} />))}
       {bx(86, 118, 14, 36.5, 37.5, '#6b737a')}

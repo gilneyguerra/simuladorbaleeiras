@@ -5,6 +5,7 @@ import { PLT, TOW } from './tow'
 import { EQUIP } from './equip'
 import { CAIXAS } from './heli'
 import { EST } from './muster'
+import { BOAT_ST, DECK_A, RSC } from './nav'
 
 // Lista "Equipamentos" do menu (Gilney, 09/12/2026): todos os equipamentos com interacao. Ao escolher um, o executante
 // pula para junto dele, de frente para o equipamento, ja no modo livre, pronto para comecar a interacao.
@@ -26,6 +27,11 @@ export const SALTOS: Salto[] = [
   ...ARMARIOS.map((c, i): Salto => ({ grupo: 'Helideck', nome: `Armário das palamentas de combate a incêndio · ${i ? 'boreste' : 'bombordo'}`, deck: BRF, c, em: [c[0] - 1.5, c[1]] })),
   ...PLATS.map((q, i): Salto => ({ grupo: 'Helideck', nome: `Manopla do canhão de ${['proa', 'BE', 'BB'][i]} (no estrado)`, deck: HL + PLAT_H, c: MON[i], em: q.c })),
   ...CAIXAS.map((c, i): Salto => ({ grupo: 'Helideck', nome: `Caixa de botoeiras dos canhões · patamar de ${['boreste', 'bombordo', 'proa'][i]}`, deck: HL, c, d: 1.15 })),
+  { grupo: 'Bote de resgate', nome: 'Caixa de coletes de trabalho', deck: DECK_A, c: RSC.caixa, em: [RSC.caixa[0], RSC.caixa[1] + 1.0] },
+  { grupo: 'Bote de resgate', nome: 'Pino de trava do turco', deck: DECK_A, c: [RSC.px, RSC.pz], em: [RSC.px - 0.9, RSC.pz - 0.7] },
+  { grupo: 'Bote de resgate', nome: 'Cabo de acionamento e botoeira (atrás da popa)', deck: DECK_A, c: [RSC.man[0] + 2, RSC.man[1]], em: [RSC.man[0] - 0.7, RSC.man[1]] },
+  { grupo: 'Bote de resgate', nome: 'Plataforma: cinta de peação e embarque', deck: DECK_A + BOAT_ST.h, c: [RSC.bx, RSC.bz], em: [(BOAT_ST.stairX1 + BOAT_ST.platX1) / 2, (BOAT_ST.z0 + BOAT_ST.zPlat) / 2] },
+  { grupo: 'Bote de resgate', nome: 'Guincho · motor e manivela', deck: DECK_A, c: RSC.winch, em: [RSC.winch[0] - 0.2, RSC.winch[1] - 1.0] },
   ...EST.flatMap((E): Salto[] => [
     { grupo: 'Ponto de encontro (alarmes)', nome: `Caixa de coletes salva-vidas · ${E.curto}`, deck: E.y, c: E.caixa, em: [E.caixa[0] + E.caixaN[0] * 1.3, E.caixa[1] + E.caixaN[1] * 1.3] },
     { grupo: 'Ponto de encontro (alarmes)', nome: `Escaninho dos cartões T · ${E.curto}`, deck: E.y, c: E.esc, em: [E.esc[0] + E.escN[0] * 1.0, E.esc[1] + E.escN[1] * 1.0] }]),

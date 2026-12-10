@@ -45,3 +45,35 @@ export function coleteGeo(): THREE.BufferGeometry {
   g.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && (m.material === LAR || m.material === LAR2)) { const q = m.geometry.clone(); q.applyMatrix4(m.matrixWorld); l.push(q.index ? q.toNonIndexed() : q) } })
   return mergeGeometries(l)
 }
+
+// Colete de TRABALHO (Gilney, 10/12/2026, duas imagens de referencia): diferente do colete de abandono. E um colete tipo
+// jaqueta, laranja, com gola acolchoada, fitas refletivas e fechamento por tres tirantes pretos com encaixes de plastico.
+// Fica na caixa laranja junto ao bote de resgate. So volumes e cores: marca, apito e costuras NAO foram modelados.
+const PRATA = new THREE.MeshStandardMaterial({ color: '#dfe5e8', roughness: 0.35, metalness: 0.3 })
+const GT = { frente: rbox(0.17, 0.46, 0.06, 0.04), costas: rbox(0.36, 0.48, 0.05, 0.05), gola: rbox(0.3, 0.17, 0.09, 0.05), lado: rbox(0.05, 0.3, 0.2, 0.02) }
+/** Colete de trabalho no referencial do tronco (origem na cintura). estado(k): 2 = vestido, aberto; 3, 4 e 5 = tirante do
+ *  peito, do meio e da cintura encaixados. */
+export function coleteTrabMonta(): { g: THREE.Group; estado: (k: number) => void } {
+  const g = new THREE.Group()
+  const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, pai: THREE.Object3D = g) => { const k = new THREE.Mesh(geo, m); k.position.set(x, y, z); pai.add(k); return k }
+  const bx = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d)
+  ;[-1, 1].forEach(sx => { add(GT.frente, sx < 0 ? LAR : LAR2, sx * 0.092, 0.3, 0.14); add(GT.lado, LAR2, sx * 0.19, 0.25, 0.02); add(bx(0.03, 0.34, 0.006), PRATA, sx * 0.1, 0.27, 0.176)
+    const o = add(G.ombro, LAR, sx * 0.12, 0.545, 0.02); o.rotation.x = Math.PI / 2 - 0.2 })
+  add(GT.costas, LAR, 0, 0.3, -0.12); const gola = add(GT.gola, LAR, 0, 0.63, -0.085); gola.rotation.x = 0.2; add(bx(0.2, 0.03, 0.006), PRATA, 0, 0.66, -0.035).rotation.x = 0.2
+  const tir = [0.43, 0.3, 0.17].map(y => { const t = new THREE.Group(); t.position.y = y
+    add(bx(0.38, 0.04, 0.006), FITA, 0, 0, 0.181, t); add(bx(0.006, 0.04, 0.31), FITA, -0.218, 0, 0.03, t); add(bx(0.006, 0.04, 0.31), FITA, 0.218, 0, 0.03, t); add(bx(0.42, 0.04, 0.006), FITA, 0, 0, -0.15, t)
+    add(bx(0.07, 0.05, 0.016), FITA, 0, 0, 0.19, t); add(bx(0.012, 0.03, 0.018), new THREE.MeshStandardMaterial({ color: '#3d434b', roughness: 0.5 }), 0, 0, 0.192, t); g.add(t); return t })
+  // tirantes soltos, com o encaixe na ponta, antes de fechar
+  const solto = [0.43, 0.3, 0.17].map(y => { const t = new THREE.Group(); [-1, 1].forEach(sx => { add(bx(0.07, 0.04, 0.006), FITA, sx * 0.165, y, 0.181, t); add(bx(0.03, 0.05, 0.014), FITA, sx * 0.125, y, 0.184, t) }); g.add(t); return t })
+  // tirantes de perna (Gilney, 10/12/2026): um por baixo da virilha de cada perna, da barra da frente a barra de tras do colete.
+  // perna[0] e o da perna esquerda, perna[1] o da direita (PROVISORIO: qual lado do modelo e o esquerdo; a ordem de fechar).
+  const seg = (pai: THREE.Object3D, a: [number, number, number], b: [number, number, number]) => { const A3 = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A3), L = d.length(), m = new THREE.Mesh(bx(0.035, L, 0.006), FITA)
+    m.position.copy(A3).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); pai.add(m) }
+  const perna = [1, -1].map(sx => { const t = new THREE.Group(), x = sx * 0.1
+    seg(t, [x, 0.14, 0.178], [x, -0.02, 0.15]); seg(t, [x, -0.02, 0.15], [x * 0.8, -0.13, 0.06]); seg(t, [x * 0.8, -0.13, 0.06], [x * 0.8, -0.14, -0.06]); seg(t, [x * 0.8, -0.14, -0.06], [x, -0.03, -0.14]); seg(t, [x, -0.03, -0.14], [x, 0.14, -0.152])
+    add(bx(0.05, 0.05, 0.016), FITA, x, 0.1, 0.186, t); g.add(t); return t })
+  const pSolto = [1, -1].map(sx => { const t = new THREE.Group(); seg(t, [sx * 0.1, 0.14, -0.152], [sx * 0.11, -0.16, -0.17]); add(bx(0.04, 0.05, 0.014), FITA, sx * 0.11, -0.18, -0.17, t); g.add(t); return t })
+  const estado = (k: number) => { tir.forEach((t, i) => { t.visible = k >= 3 + i; solto[i].visible = !t.visible }); perna.forEach((t, i) => { t.visible = k >= 6 + i; pSolto[i].visible = !t.visible }) }
+  estado(7)
+  return { g, estado }
+}

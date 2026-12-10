@@ -5,7 +5,8 @@ import { AB, COLS, EST, NPE, ROWS, ativas, cliqueOsc, pegaCartao, pegaColete } f
 import { PICK } from '../sim/fire'
 import { M } from '../sim/state'
 import { Box, Cyl } from './util'
-import { coleteMonta } from './colete'
+import { coleteMonta, coleteTrabMonta } from './colete'
+import { RS } from '../sim/rescue'
 import { operarioCompacta, operarioJunta, operarioMonta, operarioPose } from './operario'
 
 // Ponto de encontro (Gilney, 10/12/2026): caixas laranja de coletes, escaninhos dos cartoes T, coordenadores e os demais
@@ -135,7 +136,10 @@ export function MusterCrew() {
   // nas maos do executante: o colete (antes de vestir) e o cartao T
   const mao = useMemo(() => { const g = new THREE.Group(), c = coleteMonta(); c.estado(2); c.g.position.set(0, -0.62, -0.62); c.g.rotation.set(-1.05, 0, 0); g.add(c.g)
     const card = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.153), new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide })); card.position.set(0.15, -0.17, -0.4); card.rotation.set(-0.25, -0.3, 0.08); g.add(card)
-    return { g, col: c.g, card, nome: '' } }, [])
+    const t = coleteTrabMonta(); t.estado(2); t.g.position.set(0, -0.62, -0.62); t.g.rotation.set(-1.05, 0, 0); g.add(t.g)
+    const mv = new THREE.Group(), mm = new THREE.MeshStandardMaterial({ color: '#3e444a', roughness: 0.5 }), cl = (r: number, h: number) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 8), mm)
+    const h1 = cl(0.018, 0.3), h2 = cl(0.022, 0.18); h2.rotation.x = Math.PI / 2; h2.position.set(0, 0.15, -0.08); mv.add(h1, h2); mv.position.set(0.2, -0.24, -0.45); mv.rotation.set(0.3, 0, -0.5); g.add(mv)
+    return { g, col: c.g, trab: t.g, manivela: mv, card, nome: '' } }, [])
   useFrame(() => {
     const on = AB.al >= 0, ats = ativas()
     P.forEach(t => t.ms.forEach(q => { q.inst.visible = on })); if (!on || AB.t < 0.2) { fixo.current = []; vaga.current = []; usados.current = [0, 0]; P.forEach(t => t.ms.forEach(q => { q.inst.count = 0 })) }
@@ -146,7 +150,7 @@ export function MusterCrew() {
       AB.hoverOsc = t(PICK.mouse ?? [0, 0]); if (PICK.req && t(PICK.req)) { PICK.req = null; cliqueOsc() } }
     // o que o executante leva nas maos (so na primeira pessoa)
     mao.g.position.copy(camera.position); mao.g.quaternion.copy(camera.quaternion); mao.g.visible = M.tpK < 0.5
-    mao.col.visible = AB.colete === 1; mao.card.visible = AB.cartao === 1
+    mao.manivela.visible = RS.mao; mao.trab.visible = RS.ct === 1; mao.col.visible = AB.colete === 1; mao.card.visible = AB.cartao === 1
     if (AB.cartao === 1 && mao.nome !== AB.nome) { mao.nome = AB.nome; const mm = mao.card.material as THREE.MeshBasicMaterial; mm.map?.dispose(); mm.map = cartaoTex(AB.nome, AB.fun); mm.needsUpdate = true }
     if (!on) return
     // tripulantes simulados: quem ja esta parado na bola nao e recalculado

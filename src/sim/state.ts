@@ -44,6 +44,9 @@ export const M = {
  *  (barra horizontal, volante, punho de bola), 1 = polegar para cima (haste vertical); tip = aperta com o indicador. */
 export interface Grip { p: () => [number, number, number]; roll?: number; tip?: boolean; curl?: number }
 export function setGrip(g: Grip | null) { M.grip = g }
+/** Pega da mao esquerda (so na 1a pessoa): usada no volante do bote de resgate. */
+export const G2: { g: Grip | null } = { g: null }
+export function setGrip2(g: Grip | null) { G2.g = g }
 export type Gesture = 'idle' | 'point' | 'reach' | 'pump' | 'both' | 'pull' | 'handle' | 'plt'
 
 // Ligacao com a interface

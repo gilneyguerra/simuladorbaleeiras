@@ -285,7 +285,13 @@ function along(P: [number, number][], d: number): [number, number] | null {
   return null
 }
 const ANC = '#474c54'
+/** Ferro estivado: a cruz fica na boca do escovem, por fora; a haste sobe para dentro do casco, inclinada de tau em relacao a
+ *  vertical. cx, cy: cruz; rx, ry: anete (dentro do casco); ex, ey: onde a haste atravessa o costado (boca do escovem).
+ *  PROVISORIO: inclinacao e diametro do escovem, sem cota. */
+const STOW = (() => { const tau = 0.95, cx = AX + 0.25, cy = B - 2.25, L = 3.15, d = 0.62
+  return { tau, cx, cy, rx: cx - L * Math.sin(tau), ry: cy + L * Math.cos(tau), ex: cx - d * Math.sin(tau), ey: cy + d * Math.cos(tau) } })()
 function Anchor() {
+  const patas = useRef<(THREE.Group | null)[]>([])
   const g = useRef<THREE.Group>(null!), ch = useRef<THREE.InstancedMesh>(null!), dust = useRef<THREE.InstancedMesh>(null!), sulco = useRef<THREE.Mesh>(null!), tags = useRef<THREE.Group>(null!)
   const geo = useMemo(() => { const t = new THREE.TorusGeometry(0.145, 0.055, 6, 10); t.scale(1.75, 1, 1); return t }, [])
   const o = useMemo(() => new THREE.Object3D(), []), N = 300, ND = 26, tHit = useRef(-1), ux = useMemo(() => new THREE.Vector3(1, 0, 0), []), tg = useMemo(() => new THREE.Vector3(), [])
@@ -309,7 +315,12 @@ function Anchor() {
     return Array.from({ length: 46 }, () => ({ p: [AX - 25 + rnd() * 150, SEABED + 0.05, AZ - 60 + rnd() * 80] as [number, number, number], s: [0.4 + rnd() * 1.3, 0.2 + rnd() * 0.5, 0.4 + rnd() * 1.1] as [number, number, number], r: rnd() * 3 })) }, [])
   useFrame(({ camera }) => {
     const f = ferro(), P = f.pts
-    g.current.position.set(f.ring[0], f.ring[1], AZ); g.current.rotation.z = f.rot + (f.rot ? 0 : 0.05 * Math.sin(A.out * 0.9))
+    // Estivado (Gilney, 10/12/2026): a haste entra no escovem e so a cruz e as unhas ficam do lado de fora, encostadas no costado.
+    // Nos primeiros metros de amarra paga, o ferro sai do escovem e passa a pender na vertical.
+    const st = (() => { const t = Math.max(0, Math.min(1, 1 - A.out / 2.6)); return t * t * (3 - 2 * t) })()
+    g.current.position.set(f.ring[0] + (STOW.rx - f.ring[0]) * st, f.ring[1] + (STOW.ry - f.ring[1]) * st, AZ)
+    g.current.rotation.z = (f.rot + (f.rot ? 0 : 0.05 * Math.sin(A.out * 0.9))) * (1 - st) + STOW.tau * st
+    patas.current.forEach(q => { if (q) q.rotation.z = 0.6 + (-STOW.tau + 0.12 - 0.6) * st })
     // elos ao longo da linha, contados a partir do ferro
     let seg = P.length - 1, acc = 0, i = 0
     const frac = (A.out / PITCH) % 1
@@ -352,14 +363,18 @@ function Anchor() {
         <Cyl r={0.4} h={2.5} p={[0, -3.15, 0]} rot={[Math.PI / 2, 0, 0]} c={ANC} seg={14} />
         <Box s={[0.9, 0.62, 1.2]} p={[0, -3.25, 0]} c={ANC} />
         <Cyl r={0.11} h={2.72} p={[0, -3.15, 0]} rot={[Math.PI / 2, 0, 0]} c="#565b62" seg={10} />
-        {[-1, 1].map(k => <group key={k} position={[0, -3.05, k * 0.92]} rotation={[0, 0, 0.6]}>
+        {[-1, 1].map((k, i) => <group key={k} ref={el => { patas.current[i] = el }} position={[0, -3.05, k * 0.92]} rotation={[0, 0, 0.6]}>
           <mesh geometry={pata}><meshStandardMaterial color={ANC} roughness={0.6} metalness={0.3} flatShading /></mesh>
           <Box s={[0.34, 0.5, 0.56]} p={[0.2, -0.05, 0]} c={ANC} />
         </group>)}
       </group>
       <instancedMesh ref={dust} args={[undefined, undefined, ND]} frustumCulled={false}><sphereGeometry args={[0.8, 8, 6]} /><meshBasicMaterial color="#b9a57c" transparent opacity={0.32} depthWrite={false} /></instancedMesh>
-      {/* gola do escovem no costado */}
-      <mesh position={[AX - 0.25, B - 1.75, AZ + 0.2]} rotation={[0.2, 0, 0.6]}><torusGeometry args={[0.55, 0.16, 8, 20]} /><meshStandardMaterial color={GREY} roughness={0.8} /></mesh>
+      {/* boca do escovem no costado: abertura oval escura, com gola e beico de apoio da cruz do ferro (a haste entra por ela) */}
+      <group position={[STOW.ex, STOW.ey + 0.15, AZ + 0.05]} rotation={[0, 2.005, 0]}>
+        <mesh position={[0, 0, 0.13]} scale={[1, 1.35, 1]}><circleGeometry args={[0.86, 28]} /><meshBasicMaterial color="#08090a" side={THREE.DoubleSide} /></mesh>
+        <mesh scale={[1, 1.35, 1]}><torusGeometry args={[0.9, 0.2, 10, 28]} /><meshStandardMaterial color={GREY} roughness={0.8} /></mesh>
+        <mesh position={[0, -1.1, 0.12]} rotation={[0, 0, Math.PI]} scale={[1, 0.6, 1.4]}><torusGeometry args={[0.8, 0.26, 10, 20, Math.PI]} /><meshStandardMaterial color={GREY} roughness={0.8} /></mesh>
+      </group>
       {/* volume de agua (visto por dentro), superficie vista por baixo e leito de areia, para os cortes submersos */}
       <mesh position={[(W.x0 + W.x1) / 2, (W.y0 + W.y1) / 2, (W.z0 + W.z1) / 2]}><boxGeometry args={[W.x1 - W.x0, W.y1 - W.y0, W.z1 - W.z0]} />{[0, 1, 2, 3, 4, 5].map(k => <meshBasicMaterial key={k} attach={`material-${k}`} color="#1c6a7e" side={THREE.BackSide} visible={k !== 2} />)}</mesh>
       <mesh position={[(W.x0 + W.x1) / 2, WATER_Y - 0.5, (W.z0 + W.z1) / 2]} rotation={[Math.PI / 2, 0, 0]}><planeGeometry args={[W.x1 - W.x0, W.z1 - W.z0]} /><meshBasicMaterial color="#2f8aa0" transparent opacity={0.6} depthWrite={false} /></mesh>

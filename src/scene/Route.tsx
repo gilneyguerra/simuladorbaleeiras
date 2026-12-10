@@ -1,4 +1,4 @@
-import { Stinger, STG } from './Rescue'
+import { RescueStation } from './RescueSt'
 import { useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { B as RB, C, HZ, RAFTS, RZ, base, hookAnim, hx, inflate, launched, pinOut, raftPos, shk, tugPoint, type Raft as RaftSt } from '../sim/raft'
@@ -7,7 +7,7 @@ import { M } from '../sim/state'
 import { WATER_Y } from '../sim/dims'
 import * as THREE from 'three'
 import { Box, Cyl, RailSeg } from './util'
-import { UP, LAT_Z, XFB, BEAM, BOAT_ST, CARTS, DECK_A, DECK_B, RISE, ST, XAFT, XC, XLANE, XS, ZE, ZR_IN, mz } from '../sim/nav'
+import { MK, bolaB, UP, LAT_Z, XFB, BEAM, BOAT_ST, CARTS, DECK_A, DECK_B, RISE, ST, XAFT, XC, XLANE, XS, ZE, ZR_IN, mz } from '../sim/nav'
 
 // Rota de fuga das baleeiras ate a estacao da balsa (Deck B) e a do bote de resgate (Deck A).
 // Disposicao: gravacoes do tour Matterport do Laguna Star (dez/2026); ver sim/nav.ts. Medidas PROVISORIAS.
@@ -98,7 +98,7 @@ function arrowTex() {
  *  circulo preto com o numero em branco, de 1 a cols x rows. Sem alongZ, as colunas se sucedem ao longo de x (listras
  *  atravessadas) e os numeros se leem de frente para bombordo; com alongZ, sucedem-se ao longo de z e leem-se de frente
  *  para vante. flip: bordo espelhado. PROVISORIO: numero de colunas, espacamento e sentido da numeracao. */
-export function Muster({ x0, x1, z0, z1, y, cols, rows, alongZ, flip, start = 1 }: { x0: number; x1: number; z0: number; z1: number; y: number; cols: number; rows: number; alongZ?: boolean; flip?: boolean; start?: number }) {
+export function Muster({ x0, x1, z0, z1, y, cols, rows, alongZ, flip, start = 1, rev }: { x0: number; x1: number; z0: number; z1: number; y: number; cols: number; rows: number; alongZ?: boolean; flip?: boolean; start?: number; rev?: boolean }) {
   const tex = useMemo(() => { const k = 110, W = Math.round((x1 - x0) * k), H = Math.round((z1 - z0) * k), c = document.createElement('canvas'); c.width = W; c.height = H
     const g = c.getContext('2d')!; g.clearRect(0, 0, W, H)
     const cw = (alongZ ? H : W) / cols, rh = (alongZ ? W : H) / rows, r = Math.min(cw, rh, 0.5 * k) * 0.42
@@ -106,12 +106,29 @@ export function Muster({ x0, x1, z0, z1, y, cols, rows, alongZ, flip, start = 1 
     for (let i = 0; i <= cols; i++) { const p = Math.min((alongZ ? H : W) - 4, Math.max(0, i * cw - 2)); if (alongZ) g.fillRect(0, p, W, 5); else g.fillRect(p, 0, 5, H) }
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${Math.round(r * 1.05)}px Arial, Helvetica, sans-serif`
     for (let ci = 0; ci < cols; ci++) for (let ri = 0; ri < rows; ri++) {
-      const px = alongZ ? (ri + 0.5) * rh : (ci + 0.5) * cw, py = alongZ ? (ci + 0.5) * cw : (ri + 0.5) * rh
+      const rp = rev ? rows - 1 - ri : ri                    // rev: a numeracao de cada coluna comeca na outra ponta
+      const px = alongZ ? (rp + 0.5) * rh : (ci + 0.5) * cw, py = alongZ ? (ci + 0.5) * cw : (rp + 0.5) * rh
       g.save(); g.translate(px, py); g.fillStyle = '#111'; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill()
       g.rotate(alongZ ? Math.PI / 2 : 0); if (flip) g.scale(-1, 1)
       g.fillStyle = '#fff'; g.fillText(String(ci * rows + ri + start), 0, r * 0.06); g.restore() }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t }, [x0, x1, z0, z1, cols, rows, alongZ, flip, start])
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t }, [x0, x1, z0, z1, cols, rows, alongZ, flip, start, rev])
   return <mesh position={[(x0 + x1) / 2, y + 0.03, (z0 + z1) / 2]} rotation={[-Math.PI / 2, 0, 0]} scale={[1, -1, 1]}><planeGeometry args={[x1 - x0, z1 - z0]} /><meshBasicMaterial map={tex} transparent side={THREE.DoubleSide} /></mesh>
+}
+
+/** Ponto de encontro do Deck B (Gilney, 10/12/2026): bolas de bolaB (nav.ts), em colunas aos pares, com corredores entre os
+ *  pares marcados por listras laranja. flip: bordo espelhado. */
+export function MusterB({ flip }: { flip?: boolean }) {
+  const W = MK.p * 23, H = MK.rz * MK.rows
+  const tex = useMemo(() => { const k = 110, c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(H * k)
+    const g = c.getContext('2d')!, r = Math.min(MK.p, MK.rz) * 0.42 * k
+    g.fillStyle = '#f08a24'
+    for (let u = 0; u < 23; u++) if (u % 3 === 1) { g.fillRect(u * MK.p * k, 0, 5, c.height); g.fillRect((u + 1) * MK.p * k - 5, 0, 5, c.height) }   // as duas bordas de cada corredor
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${Math.round(r * 1.05)}px Arial, Helvetica, sans-serif`
+    for (let n = 1; n <= MK.rows * MK.cols; n++) { const [x, z] = bolaB(n)
+      g.save(); g.translate((x - MK.x0) * k, (MK.z0 + H - z) * k); g.fillStyle = '#111'; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill(); if (flip) g.scale(-1, 1)
+      g.fillStyle = '#fff'; g.fillText(String(n), 0, r * 0.06); g.restore() }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t }, [flip, W, H])
+  return <mesh position={[MK.x0 + W / 2, DECK_B + 0.03, MK.z0 + H / 2]} rotation={[-Math.PI / 2, 0, 0]} scale={[1, -1, 1]}><planeGeometry args={[W, H]} /><meshBasicMaterial map={tex} transparent side={THREE.DoubleSide} /></mesh>
 }
 
 export function Lane({ x0, x1, z0, z1, y, arrows = [], dir = 0, alongZ }: { x0: number; x1: number; z0: number; z1: number; y: number; arrows?: [number, number][]; dir?: number; alongZ?: boolean }) {
@@ -154,7 +171,12 @@ function RaftSlot({ r }: { r: RaftSt }) {
     <group userData={{ dyn: true }}>
       <mesh position={[r.x, r.y, RZ]} rotation={[0, 0, Math.PI / 2]}><capsuleGeometry args={[0.36, 0.75, 6, 16]} /><meshStandardMaterial color="#f1f0ea" roughness={0.5} /></mesh>
       <mesh position={[hx(r), r.y, RZ]} rotation={[0, Math.PI / 2, 0]} scale={[1, 1, 5]}><torusGeometry args={[0.378, 0.008, 6, 28]} /><meshStandardMaterial color="#cdbf9f" roughness={0.9} /></mesh>
-      <Box s={[1.5, 1.35, 0.06]} p={[r.x, by + 1.1, RZ + 0.56]} c={WHITE} />
+      {/* rampa na vertical, do lado do mar: e um quadro VAZADO, igual ao da balsa em manobra (Gilney, 10/12/2026: a chapa cheia que
+          havia aqui parecia uma antepara atras da balsa; as balsas tem caminho livre para cair na agua) */}
+      <group position={[r.x, by + 0.44, RZ + 0.56]}>
+        {[-0.72, 0.72].map(x => <Box key={x} s={[0.07, 1.35, 0.06]} p={[x, 0.675, 0]} c={WHITE} />)}
+        {[0.03, 0.675, 1.32].map(y => <Box key={y} s={[1.5, 0.07, 0.06]} p={[0, y, 0]} c={WHITE} />)}
+      </group>
     </group>
   )
 }
@@ -332,64 +354,6 @@ function Cart({ p }: { p: [number, number, number] }) {
   )
 }
 
-/** Bote de resgate rapido pendurado no turco, fora do costado (fotos 10 e 11). Formas e medidas aproximadas. */
-function RescueBoat() {
-  const L = { stairX0: -29.6, stairX1: -31.6, platX1: -33.2 }      // coordenadas locais; o grupo e deslocado para a posicao de BOAT_ST
-  const cx = (L.stairX0 - 0.4 + -36.3) / 2, cz = 1.45, ky = A + 0.75
-  const px = L.platX1, sx0 = L.stairX0, sx1 = L.stairX1, h = BOAT_ST.h
-  const steps = []
-  for (let i = 1; i < 7; i++) steps.push(<Box key={i} s={[0.26, 0.035, 0.8]} p={[sx0 + ((sx1 - sx0) * i) / 7, A + (h * i) / 7, (BOAT_ST.z0 + BOAT_ST.z1) / 2]} c={TREAD} />)
-  const sl = Math.hypot(sx1 - sx0, h), sa = Math.atan2(h, sx1 - sx0)
-  return (
-    <group position={[BOAT_ST.stairX0 - L.stairX0, 0, 0]}>
-      {/* bote Stinger Jet (Final Drawings p. 48): proa a vante */}
-      <group position={[cx, ky, cz]}><Stinger /></group>
-      {/* cintas de peacao em volta do bote (p. 54, NB5717): duas, a 1 020 mm de cada lado do turco */}
-      {[-1.02, 1.02].map(dx => (
-        <group key={dx} position={[cx + STG.hookX + dx, ky, cz]}>
-          <Box s={[0.05, 0.012, STG.boa + 0.1]} p={[0, STG.sheer + 0.08, 0]} c="#e8b90c" />
-          <Box s={[0.05, 0.9, 0.012]} p={[0, STG.sheer - 0.36, -(STG.boa / 2 + 0.03)]} c="#e8b90c" />
-          <Box s={[0.05, 0.9, 0.012]} p={[0, STG.sheer - 0.36, STG.boa / 2 + 0.03]} c="#e8b90c" />
-        </group>
-      ))}
-      {/* turco SA3,5 de braco unico (p. 46, 48): fundacao, coluna, braco e cabeca com polia; cabo de queda Ø18 */}
-      <Box s={[0.8, 0.5, 0.8]} p={[cx + STG.hookX, A + 0.25, -1.0]} c="#77726a" />
-      <Box s={[0.5, 2.2, 0.5]} p={[cx + STG.hookX, A + 1.35, -1.0]} c={WHITE} />
-      <Box s={[0.36, 4.3, 0.42]} p={[cx + STG.hookX, A + 3.72, 0.22]} r={[0.6, 0, 0]} c={WHITE} />
-      <Box s={[0.4, 0.4, 0.5]} p={[cx + STG.hookX, A + 5.45, cz - 0.05]} c={WHITE} />
-      <Cyl r={0.2} h={0.1} p={[cx + STG.hookX + 0.14, A + 5.45, cz]} rot={[0, 0, Math.PI / 2]} c="#3e444a" />
-      <Cyl r={0.018} h={A + 5.3 - (ky + STG.hookY + 0.15)} p={[cx + STG.hookX, (A + 5.3 + ky + STG.hookY + 0.15) / 2, cz]} c="#2b2f33" seg={6} />
-      {/* pino de trava do turco guardado na base: so para manutencao (p. 48) */}
-      <Cyl r={0.02} h={0.3} p={[cx + STG.hookX + 0.3, A + 0.62, -1.3]} rot={[Math.PI / 2, 0, 0]} c="#c9ccd0" seg={8} />
-      {/* cabo remoto Ø3 com punho triangular amarelo, pendurado da cabeca do turco ao alcance de quem esta no bote (p. 56, N73265) */}
-      <Cyl r={0.005} h={A + 5.3 - (ky + 1.95)} p={[cx + STG.hookX - 0.35, (A + 5.3 + ky + 1.95) / 2, cz - 0.3]} c="#8f969c" seg={5} />
-      <mesh position={[cx + STG.hookX - 0.35, ky + 1.88, cz - 0.3]} rotation={[0, Math.PI / 2, 0]}><torusGeometry args={[0.07, 0.012, 6, 3]} /><meshStandardMaterial color={YEL} roughness={0.5} /></mesh>
-      {/* guincho com protecao laranja e corrente de isolamento */}
-      <Box s={[1.3, 0.2, 0.9]} p={[-30.0, A + 0.1, -1.0]} c="#77726a" />
-      <mesh position={[-30.0, A + 0.62, -1.0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.4, 0.4, 0.8, 22, 1, true, -Math.PI / 2, Math.PI * 1.15]} /><meshStandardMaterial color="#e05a1a" side={THREE.DoubleSide} /></mesh>
-      <Cyl r={0.42} h={0.06} p={[-30.42, A + 0.62, -1.0]} rot={[0, 0, Math.PI / 2]} c={WHITE} seg={22} />
-      <Cyl r={0.19} h={0.6} p={[-29.75, A + 1.2, -1.0]} rot={[0, 0, Math.PI / 2]} c={WHITE} />
-      {[[-29.2, -1.75], [-30.8, -1.75]].map(([x, z]) => <Cyl key={x} r={0.03} h={1.0} p={[x, A + 0.5, z]} c="#c0201c" seg={8} />)}
-      <Cyl r={0.012} h={1.6} p={[-30.0, A + 0.85, -1.75]} rot={[0, 0, Math.PI / 2]} c="#c0201c" seg={6} />
-      {/* plataforma amarela e escada de acesso ao bote */}
-      <Box s={[sx1 - px, 0.08, BOAT_ST.zPlat - BOAT_ST.z0]} p={[(sx1 + px) / 2, A + h - 0.04, (BOAT_ST.z0 + BOAT_ST.zPlat) / 2]} c={YEL} />
-      <Box s={[sx1 - px - 0.1, 0.02, BOAT_ST.zPlat - BOAT_ST.z0 - 0.1]} p={[(sx1 + px) / 2, A + h + 0.005, (BOAT_ST.z0 + BOAT_ST.zPlat) / 2]} c={TREAD} />
-      {[[px + 0.08, BOAT_ST.z0 + 0.08], [sx1 - 0.08, BOAT_ST.z0 + 0.08], [px + 0.08, BOAT_ST.zPlat - 0.08], [sx1 - 0.08, BOAT_ST.zPlat - 0.08]].map(([x, z]) => <Cyl key={`${x}${z}`} r={0.05} h={h} p={[x, A + h / 2, z]} c={YEL} seg={8} />)}
-      {steps}
-      {[BOAT_ST.z0 + 0.03, BOAT_ST.z1 - 0.03].map(z => (
-        <group key={z}>
-          <Box s={[sl, 0.16, 0.05]} p={[(sx0 + sx1) / 2, A + h / 2 - 0.05, z]} r={[0, 0, sa]} c={YEL} />
-          <Box s={[sl, 0.04, 0.04]} p={[(sx0 + sx1) / 2, A + h / 2 + 0.95, z]} r={[0, 0, sa]} c={YEL} />
-          <Box s={[sl, 0.032, 0.032]} p={[(sx0 + sx1) / 2, A + h / 2 + 0.5, z]} r={[0, 0, sa]} c={YEL} />
-          {[0.05, 0.5, 0.95].map(t => <Cyl key={t} r={0.022} h={1.0} p={[sx0 + (sx1 - sx0) * t, A + h * t + 0.47, z]} c={YEL} seg={8} />)}
-        </group>
-      ))}
-      <RailSeg a={[sx1, BOAT_ST.z0]} b={[px, BOAT_ST.z0]} y={A + h} />
-      <RailSeg a={[px, BOAT_ST.z0]} b={[px, BOAT_ST.zPlat]} y={A + h} />
-    </group>
-  )
-}
-
 function doorTex() {
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 512
   const x = cv.getContext('2d')!
@@ -448,7 +412,7 @@ function Corner({ sb }: { sb?: boolean }) {
       {/* Deck C: ponto de encontro das baleeiras, em piso cinza junto a antepara do casario: 90 posicoes por bordo */}
       <Muster x0={XC + 0.6} x1={XFB - 1.2} z0={ZW + 0.15} z1={-5.35} y={0} cols={18} rows={5} flip={sb} />
       {/* Deck B: ponto de encontro em frente as balsas e a escada quebra-peito: 90 posicoes por bordo */}
-      <Muster x0={-8.1} x1={6.3} z0={ZW + 0.2} z1={-4.3} y={B} cols={15} rows={6} flip={sb} />
+      <MusterB flip={sb} />
 
       {/* ---------- Deck B: passadico e area coberta da quina ---------- */}
       <Slab x0={XS} x1={XC} z0={ZW} z1={0} y={B} />
@@ -471,9 +435,9 @@ function Corner({ sb }: { sb?: boolean }) {
       <RailSeg a={[XS, ZE]} b={[XS, sb ? -0.2 : CARTS.z0]} y={A} />
       {/* lance para o Upper Deck */}
       <StairZ yTop={A} />
-      <Lane x0={lx0} x1={lx1} z0={ZE + 0.3} z1={-4.4} y={A} arrows={arrows} dir={-Math.PI / 2} alongZ />
+      <Lane x0={lx0} x1={lx1} z0={ZE + 0.3} z1={-4.15} y={A} arrows={arrows} dir={-Math.PI / 2} alongZ />
       <Lane x0={lx1} x1={XC - 0.15} z0={ST.zTop} z1={ZW} y={A} />
-      <Lane x0={lx1} x1={XC - 0.9} z0={-4.4} z1={-3.0} y={A} />
+      <Lane x0={lx1} x1={XC - 0.9} z0={-5.25} z1={-4.15} y={A} />
       <Box s={[XC - XS, B - A - 0.14, 0.1]} p={[(XC + XS) / 2, (A + B - 0.14) / 2, -0.25]} c={WHITE} />
       {[[XS + 0.15, -0.15], [XS + 0.15, ZW]].map(([x, z]) => <Box key={z} s={[0.3, -A, 0.3]} p={[x, A / 2, z]} c={WHITE} />)}
       {sb ? <>
@@ -489,9 +453,9 @@ function Corner({ sb }: { sb?: boolean }) {
         <RailSeg a={[CARTS.x0, CARTS.z0]} b={[CARTS.x0, ZR_IN]} y={A} />
         <RailSeg a={[XAFT, ZR_IN]} b={[CARTS.x0, ZR_IN]} y={A} />
         <RailSeg a={[XAFT, ZR_IN]} b={[XAFT, -0.2]} y={A} />
-        <RailSeg a={[XAFT, -0.2]} b={[-28.3, -0.2]} y={A} />
-        <RailSeg a={[-20.8, -0.2]} b={[XS, -0.2]} y={A} />
-        <Lane x0={XAFT + 0.4} x1={lx1} z0={-4.4} z1={-3.0} y={A} arrows={[[-30, -3.7], [-26, -3.7], [-21.5, -3.7]]} />
+        <RailSeg a={[XAFT, -0.2]} b={[-27.8, -0.2]} y={A} />
+        <RailSeg a={[-21.15, -0.2]} b={[XS, -0.2]} y={A} />
+        <Lane x0={XAFT + 0.4} x1={lx1} z0={-5.25} z1={-4.15} y={A} arrows={[[-30, -4.7], [-26, -4.7], [-21.5, -4.7]]} />
         {/* recesso: banco, gaiola e prateleiras (conteudo nao identificado nas imagens) */}
         <Box s={[0.45, 0.06, 1.6]} p={[-17.0, A + 0.45, -2.8]} c="#f4f3ee" /><Box s={[0.06, 0.5, 1.6]} p={[-16.75, A + 0.72, -2.8]} c="#f4f3ee" />
         {[-3.5, -2.1].map(z => <Box key={z} s={[0.4, 0.45, 0.05]} p={[-17.0, A + 0.22, z]} c="#f4f3ee" />)}
@@ -499,8 +463,7 @@ function Corner({ sb }: { sb?: boolean }) {
         <Box s={[1.5, 1.7, 0.35]} p={[-18.15, A + 0.85, -0.55]} c="#9e1b1b" />
         {/* extintores sobre rodas, na area cinza ao lado da faixa */}
         {[[-20.8, -9.7], [-20.4, -9.0], [-20.8, -8.5], [-20.3, -9.8]].map(([x, z]) => <Cart key={`${x}${z}`} p={[x, A, z]} />)}
-        <Box s={[1.4, 0.9, 0.6]} p={[-22.7, A + 0.45, -5.05]} c="#e8641f" />
-        <RescueBoat />
+        <RescueStation />
       </>}
     </group>
   )
@@ -521,7 +484,8 @@ export function Route() {
         </group>
       ))}
       <Box s={[0.5, 1.0, 0.35]} p={[XS + 0.45, A + 0.6, zc + w * 0.2]} c="#c0201c" />
-      {/* as caixas de coletes do Deck C agora sao interativas: ficam em MusterFix (Muster.tsx) */}
+      {/* caixa de coletes no conves das baleeiras (so desenhada; as interativas ficam nos pontos de encontro: Muster.tsx) */}
+      <Box s={[1.8, 0.9, 1.0]} p={[-8.6, 0.45, -1.6]} c="#e8641f" /><Box s={[1.84, 0.06, 1.04]} p={[-8.6, 0.92, -1.6]} c="#d95a1a" />
     </group>
   )
 }

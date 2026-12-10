@@ -7,7 +7,8 @@ import { A } from '../sim/anchor'
 import { T as TW } from '../sim/tow'
 import { L as LD } from '../sim/ladder'
 import { B as RB } from '../sim/raft'
-import { M, R, pose, type Grip } from '../sim/state'
+import { RS } from '../sim/rescue'
+import { M, R, pose, type Grip, G2 } from '../sim/state'
 import { G as FG } from '../sim/fire'
 import { Box, Cyl } from './util'
 
@@ -101,8 +102,8 @@ function shoulder(camera: THREE.Camera, side: number, out: THREE.Vector3) {
   return out.set(0, SH.y, 0).addScaledVector(rt, side * SH.x).addScaledVector(fw, -SH.z).applyQuaternion(qi.copy(camera.quaternion).invert())
 }
 /** Posicao e giro da mao direita (espaco da camera) para abracar o ponto da pega. */
-function gripPose(camera: THREE.Camera, g: Grip, p: THREE.Vector3, q: THREE.Quaternion) {
-  const w = g.p(); shoulder(camera, 1, sh)
+function gripPose(camera: THREE.Camera, g: Grip, p: THREE.Vector3, q: THREE.Quaternion, side = 1) {
+  const w = g.p(); shoulder(camera, side, sh)
   v1.set(w[0], w[1], -w[2]).sub(camera.position).applyQuaternion(qi)          // a cena e espelhada em z
   // ombro no referencial do corpo (so o giro horizontal da cabeca), levado ao espaco da camera
   v2.subVectors(v1, sh); const L = v2.length(); if (L > REACH) v1.copy(sh).addScaledVector(v2, REACH / L)
@@ -138,10 +139,10 @@ function Hand({ side }: { side: 1 | -1 }) {
   const geo = useMemo(() => ({ palm: rbox(0.094, 0.034, 0.104, 0.0155), grip: rbox(0.078, 0.01, 0.086, 0.005), rib: rbox(0.0145, 0.008, 0.046, 0.0038), strap: rbox(0.062, 0.008, 0.022, 0.0035), tab: rbox(0.016, 0.009, 0.024, 0.003) }), [])
   useFrame((_, dt) => {
     vesteMaos()
-    const grip = gripNow(), c = cur.current, a = Math.min(1, dt * 9)
+    const gd = gripNow(), grip = side > 0 ? gd : G2.g ?? gd, minha = side > 0 ? !!gd : !!G2.g, c = cur.current, a = Math.min(1, dt * 9)
     let curl: number, index = false
-    if (grip && side > 0) {
-      gripPose(camera, grip, gp, gqt)
+    if (grip && minha) {
+      gripPose(camera, grip, gp, gqt, side)
       const close = 1 - cl(cp.current.distanceTo(gp) / 0.1)           // abre a mao no caminho e fecha ao encostar
       curl = grip.tip ? 1 : mix(0.12, grip.curl ?? 0.82, close); index = !!grip.tip
     } else {
@@ -223,7 +224,7 @@ export function Hands() {
   const plt = useRef<THREE.Group>(null!), pjm = useRef<THREE.Group>(null!), knob = useRef<THREE.Group>(null!), trg = useRef<THREE.Group>(null!), btn = useRef<THREE.Group>(null!)
   const { camera } = useThree()
   useFrame(() => {
-    rig.current.visible = !A.view && !TW.view && !LD.view && LD.desc < 0 && !RB.ext && M.tpK < 0.5
+    rig.current.visible = !RS.fora && !RS.view && !A.view && !TW.view && !LD.view && LD.desc < 0 && !RB.ext && M.tpK < 0.5
     rig.current.position.copy(camera.position); rig.current.quaternion.copy(camera.quaternion)
     const w = wire.current
     w.visible = M.gesture === 'pull'

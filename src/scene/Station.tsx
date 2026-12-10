@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { BOAT, BP, DAVIT, WATER_Y } from '../sim/dims'
+import { onda } from '../sim/mar'
 import { S, M, pose } from '../sim/state'
 import { Box, Cyl, Rope, RailSeg, Static } from './util'
 import { MusterFix } from './Muster'
@@ -18,24 +19,30 @@ const TX = DAVIT.towerX, FZ = DAVIT.foundationZ
 
 function Sea() {
   const ref = useRef<THREE.Mesh>(null!)
-  const geo = useMemo(() => { const g = new THREE.PlaneGeometry(900, 900, 56, 56); g.rotateX(-Math.PI / 2); return g }, [])
+  const geo = useMemo(() => { // malha mais fina perto do navio (cerca de 3 m) e mais aberta ao longe, para as ondas aparecerem onde o bote manobra
+    const g = new THREE.PlaneGeometry(2, 2, 110, 110); g.rotateX(-Math.PI / 2)
+    const p = g.attributes.position.array as Float32Array, w = (s: number) => s * (0.17 + 0.83 * s * s) * 900
+    for (let i = 0; i < p.length; i += 3) { p[i] = w(p[i]); p[i + 2] = w(p[i + 2]) }
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(p.length).fill(1), 3))      // cristas mais claras e cavados mais escuros, para as ondas aparecerem
+    return g }, [])
   const base = useMemo(() => Float32Array.from(geo.attributes.position.array as Float32Array), [geo])
   const acc = useRef(0)
   useFrame((_, dt) => {
     acc.current += dt
     if (acc.current < 0.066) return
     acc.current = 0
-    const a = geo.attributes.position.array as Float32Array, t = M.time
+    const a = geo.attributes.position.array as Float32Array, cor = geo.attributes.color.array as Float32Array, t = M.time
     for (let i = 0; i < a.length; i += 3) {
       const x = base[i], z = base[i + 2]
-      a[i + 1] = 0.22 * Math.sin(x * 0.11 + t * 0.9) + 0.16 * Math.sin(z * 0.17 - t * 0.7) + 0.08 * Math.sin((x + z) * 0.31 + t * 1.4)
+      const hh = onda(x - 25, z - BEAM / 2, t), k = Math.max(-1, Math.min(1, hh / 0.55)); a[i + 1] = hh
+      cor[i] = 0.114 + 0.16 * k + (k > 0.75 ? (k - 0.75) * 1.6 : 0); cor[i + 1] = 0.29 + 0.2 * k + (k > 0.75 ? (k - 0.75) * 1.4 : 0); cor[i + 2] = 0.4 + 0.2 * k + (k > 0.75 ? (k - 0.75) * 1.2 : 0)
     }
-    geo.attributes.position.needsUpdate = true
+    geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true
     geo.computeVertexNormals()
   })
   return (
-    <mesh ref={ref} geometry={geo} position={[0, WATER_Y, 300]} receiveShadow>
-      <meshStandardMaterial color="#1d4a66" roughness={0.28} metalness={0.25} />
+    <mesh ref={ref} geometry={geo} position={[-25, WATER_Y, -BEAM / 2]} receiveShadow>
+      <meshStandardMaterial vertexColors roughness={0.28} metalness={0.25} />
     </mesh>
   )
 }
@@ -194,6 +201,9 @@ function FixedStation({ x, name, sb }: { x: number; name: string; sb?: boolean }
         <Platform />
         {[1, -1].map(sg => <Cyl key={sg} r={0.019} h={DAVIT.fall0 - 0.12} p={[sg * TX, keelStowed + BOAT.hookY + 0.12 + (DAVIT.fall0 - 0.12) / 2, zStowed]} c="#2b2f33" seg={6} />)}
         <Box s={[13.2, 0.12, 0.1]} p={[0, 0.08, -0.15]} c={YEL} />
+      {/* Gilney, 10/12/2026: o guarda-corpo continuo que havia aqui foi retirado. Ele cruzava a area de descida das baleeiras e,
+          por estar dentro do grupo deslocado da estacao, sobrava no ar por cima do bote de resgate. Na frente da baleeira a borda
+          fica aberta; o guarda-corpo do Deck C e so o dos trechos <Rail> entre as estacoes. */}
       </group>
       <Lifeboat fixed={{ x, y: keelStowed, z: zStowed, name, sb }} />
     </group>
@@ -261,7 +271,7 @@ export function Station() {
       {/* boreste: espelho de bombordo, com as baleeiras n. 1 (a vante) e n. 3 (a re) estivadas */}
       <group position={[0, 0, -BEAM]} scale={[1, 1, -1]}>
         <Side sb />
-        <FixedStation x={0} name="NO.1  LAGUNA STAR" sb />
+          <FixedStation x={0} name="NO.1  LAGUNA STAR" sb />
         <FixedStation x={B4_X} name="NO.3  LAGUNA STAR" sb />
       </group>
       <Route />

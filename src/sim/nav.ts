@@ -36,7 +36,20 @@ export const ZE = -14.4            // fim do trecho de bombordo do passadico (da
 export const ST = { x0: -17.6, x1: -16.6, zTop: -8.4, zFoot: -12.2 }   // lances de escada: topo a bombordo, pe a boreste
 export const XLANE = -17.75        // guarda-corpo entre a escada e a faixa verde
 export const ZR_IN = -5.4          // borda de dentro do conves do bote (Deck A)
-export const BOAT_ST = { stairX0: -21.4, stairX1: -23.4, platX1: -25.0, z0: -2.6, z1: -1.7, zPlat: -0.9, h: 1.7 }  // acesso ao bote
+// Acesso ao bote de resgate. Em 10/12/2026 (fotos de bordo de Gilney) o bote passou a ficar estivado DENTRO do navio, sobre o
+// piso do Deck A, junto ao costado; a escada e a plataforma ficam do lado de dentro dele e a faixa verde, mais para dentro.
+export const BOAT_ST = { stairX0: -21.4, stairX1: -23.4, platX1: -25.0, z0: -4.0, z1: -3.1, zPlat: -2.95, h: 1.7 }
+/** Bote de resgate e turco SA 3,5 (SWL 3,5 t) no Deck A, bombordo. bx, bz: meio do bote estivado; ky: quilha sobre os calcos;
+ *  px, pz, py: pino de giro do turco; hz, hy: cabeca do turco em relacao ao pino, estivado; ang: giro ate ficar rebatido;
+ *  winch: guincho; man: punho triangular e botoeira, no guarda-corpo da plataforma. PROVISORIO: todas as medidas e a
+ *  cinematica (o bote sai na horizontal ate livrar o costado e so entao baixa), tiradas das fotos a olho. */
+// Ajustado em 10/12/2026 pelos desenhos Schat-Harding enviados por Gilney (NB5719, arranjo geral SA3,5/Stinger; NB5194, bote;
+// 64659, turco; NB5717, peacao; N73265, comando remoto): quilha a 960 mm do conves sobre os bercos; cabeca do turco a 4 175 mm
+// do conves; gato a 2 060 mm da quilha e a 3 745 mm da proa (6 350 de comprimento); guincho a 4 405 mm a vante do eixo do turco;
+// duas cintas de peacao a 1 020 mm de cada lado do turco. Continuam PROVISORIOS: a distancia do pino de giro ao costado e o
+// angulo de rebatimento (lidos por escala), e a cinematica.
+export const RSC = { bx: -24.58, bz: -1.3, ky: DECK_A + 0.96, px: -25.15, pz: -2.3, py: DECK_A + 0.45, hz: 1.0, hy: 3.725, ang: 1.019, fmin: 0.45,
+  winch: [-20.75, -1.2] as [number, number], caixa: [-20.7, -6.0] as [number, number], man: [-28.55, -1.4] as [number, number] }   // man: no guarda-corpo amarelo atras da popa do bote, no piso do Deck A (Gilney, 10/12/2026)
 export const CARTS = { x0: -21.5, x1: XS, z0: -10.6, z1: ZR_IN }       // area dos extintores sobre rodas (Deck A)
 export const RAFT_HP: [number, number] = [-18.1, -3.1]   // ponto de manobra da balsa (quina de re do Deck B, bombordo)
 export const BOAT_HP: [number, number] = [-3.3, -5.3]    // ponto de manobra da baleeira n. 2 (Deck C, junto ao guincho)
@@ -138,14 +151,26 @@ export const ARMARIOS: [number, number][] = [[4.55, CLZ + 7.4], [4.55, CLZ - 7.4
  *  bolas 10 e 180) e para deixar um corredor junto a antepara da sala, onde ficam os escaninhos dos cartoes T.
  *  zi, zo: distancia ao eixo da borda de dentro e da de fora de cada bloco. PROVISORIO: todas as medidas. */
 export const MB = { x0: -2.2, x1: 3.4, zi: 0.55, zo: 8.2, cols: 9, rows: 10 }
-/** Ponto de encontro das baleeiras no Deck C, junto a antepara do casario (bombordo; boreste e o espelho). */
-export const MC = { x0: XC + 0.6, x1: XFB - 1.2, z0: -7.55, z1: -5.35, cols: 18, rows: 5 }
+/** Ponto de encontro das baleeiras: fica no DECK B, em frente as balsas (correcao de Gilney, 10/12/2026: e la que todos se
+ *  agrupam em todos os alarmes, menos o de gas; depois da contagem sobem as escadas para as baleeiras). Bombordo; boreste e
+ *  o espelho. As bolas foram redistribuidas para haver passagem sem atravessar quem ja esta em posicao: colunas de 6 bolas,
+ *  perpendiculares a antepara do casario, aos pares, com um corredor de cada lado do par; cada pessoa entra pelo corredor
+ *  vizinho da sua coluna e a coluna enche da antepara para fora. Entre as bolas e as balsas fica a passagem geral.
+ *  x0: inicio (a re); p: largura de cada faixa (coluna ou corredor); z0: junto a antepara; rz: passo ao longo da coluna;
+ *  zp: eixo da passagem geral. PROVISORIO: todas as medidas e o sentido da numeracao (1 a re, junto a antepara). */
+export const MK = { x0: -5.2, p: (XFB - 0.4 + 5.2) / 23, z0: -7.45, rz: 0.575, rows: 6, cols: 15, zp: -3.15 }
+/** Bola n (1 a 90) do Deck B, bombordo: [x, z, x do corredor por onde se chega a ela]. */
+export function bolaB(n: number): [number, number, number] {
+  const c = Math.floor((n - 1) / MK.rows), r = (n - 1) % MK.rows, k = Math.floor((c - 1) / 2), j = (c - 1) % 2
+  const u = c === 0 ? 0 : 2 + 3 * k + j, ua = c === 0 ? 1 : j === 0 ? 1 + 3 * k : 4 + 3 * k
+  return [MK.x0 + (u + 0.5) * MK.p, MK.z0 + (r + 0.5) * MK.rz, MK.x0 + (ua + 0.5) * MK.p]
+}
 /** Caixas laranja de coletes salva-vidas (Gilney, 10/12/2026): [x, z] do centro, conves e para que lado fica a frente
- *  (n: de onde a pessoa chega). Ordem: sala de briefing BB, BE; baleeira 2 (BB), baleeira 1 (BE). PROVISORIO: posicoes
- *  no conves da sala de briefing e a de boreste do Deck C (a de bombordo do Deck C ja existia). */
+ *  (n: de onde a pessoa chega). Ordem: sala de briefing BB, BE; Deck B bombordo (baleeira 2), Deck B boreste (baleeira 1).
+ *  No Deck B ficam encostadas na face de vante do bloco que estreita o corredor, antes do escaninho. PROVISORIO: posicoes. */
 export const COLETES: { c: [number, number]; y: number; n: [number, number] }[] = [
-  { c: [-0.5, CLZ + 10.7], y: 13.0, n: [0, -1] }, { c: [-0.5, CLZ - 10.7], y: 13.0, n: [0, 1] },
-  { c: [-8.6, -1.6], y: 0, n: [0, -1] }, { c: [-8.6, -BEAM + 1.6], y: 0, n: [0, 1] },
+  { c: [-10.5, CLZ + 10.9], y: 13.0, n: [0, -1] }, { c: [-10.5, CLZ - 10.9], y: 13.0, n: [0, 1] },
+  { c: [-8.0, -4.2], y: DECK_B, n: [1, 0] }, { c: [-8.0, -BEAM + 4.2], y: DECK_B, n: [1, 0] },
 ]
 /** Canhoes de espuma do helideck: [x, z]. O de proa fica no patamar do terceiro caminho; os de re, nos patamares de acesso. */
 /** Patamar do canhao de proa no mesmo padrao dos de re (Gilney, 09/12/2026): [d, a] com d a distancia da face de vante do
@@ -279,7 +304,6 @@ const station = (x0: number): Block[] => [
   [x0 - 4.6, x0 - 1.9, -3.4, -2.1, -0.5, 0.6],                                                  // guincho
 ]
 const B = DECK_B, A = DECK_A
-const DX = BOAT_ST.stairX0 + 29.6
 const mblock = (b: Block): Block => [b[0], b[1], mz(b[3]), mz(b[2]), b[4], b[5]]
 const around = ([x, z]: [number, number], r: number): Block => [x - r, x + r, z - r, z + r, B - 0.5, B + 0.6]
 // Obstaculos que existem nos dois bordos
@@ -291,7 +315,8 @@ const BOTH: Block[] = [
 ]
 const BLOCKS: Block[] = [
   ...BOTH, ...BOTH.map(mblock),
-  ...COLETES.map((q): Block => [q.c[0] - 0.9, q.c[0] + 0.9, q.c[1] - 0.5, q.c[1] + 0.5, q.y - 0.5, q.y + 0.6]),   // caixas de coletes
+  ...COLETES.map((q): Block => { const a = q.n[0] ? 0.5 : 0.9, b = q.n[0] ? 0.9 : 0.5; return [q.c[0] - a, q.c[0] + a, q.c[1] - b, q.c[1] + b, q.y - 0.5, q.y + 0.6] }),
+  [-9.5, -7.7, -2.1, -1.1, -0.5, 0.6],               // caixa de coletes do Deck C (so desenhada)   // caixas de coletes
   [-17.0, XC, -5.0, -3.9, B - 0.5, B + 0.6],         // gaiola de tela (Deck B)
   [-6.45, -5.95, -4.55, -4.05, -0.5, 0.6],           // tomada do cabo de energia
   // bercos das balsas (quina e trecho largo) e pilha da escada quebra-peito, nos dois bordos
@@ -300,9 +325,14 @@ const BLOCKS: Block[] = [
   [-17.3, XC, -3.7, -1.9, A - 0.5, A + 0.6],         // banco
   [-18.9, -17.4, -1.1, -0.5, A - 0.5, A + 0.6],      // prateleiras do recesso
   [-21.0, -20.1, -10.0, -8.2, A - 0.5, A + 0.6],     // extintores sobre rodas
-  [-23.4, -22.0, -5.35, -4.75, A - 0.5, A + 0.6],    // caixa laranja junto a faixa
-  [-30.7 + DX, -29.3 + DX, -1.5, -0.5, A - 0.5, A + 0.6],      // guincho do bote
-  [-34.3 + DX, -33.3 + DX, -1.5, -0.5, A - 0.5, A + 0.6],      // base do turco do bote
+  [-21.4, -20.0, -6.3, -5.7, A - 0.5, A + 0.6],      // caixa laranja, agora na area dos extintores
+  [RSC.winch[0] - 0.75, RSC.winch[0] + 0.75, RSC.winch[1] - 0.65, RSC.winch[1] + 0.65, A - 0.5, A + 0.6],   // guincho do bote
+  [RSC.bx - 3.1, RSC.bx + 3.1, RSC.bz - 1.3, RSC.bz + 1.25, A - 0.5, A + 0.6],                          // bote estivado sobre os calcos e base do turco
+  // escada e plataforma do bote (Gilney, 10/12/2026: o boneco passava por entre a estrutura): quem esta no piso nao entra por
+  // baixo da escada nem da plataforma, e os corrimaos fecham os dois lados da escada; a entrada e so pelo pe da escada
+  [BOAT_ST.platX1, BOAT_ST.stairX0 - 0.75, BOAT_ST.z0, BOAT_ST.zPlat, A - 0.5, A + 0.25],
+  [BOAT_ST.stairX1, BOAT_ST.stairX0, BOAT_ST.z0 - 0.16, BOAT_ST.z0, A - 0.5, A + BOAT_ST.h + 0.3],
+  [BOAT_ST.stairX1 + 0.02, BOAT_ST.stairX0, BOAT_ST.z1, BOAT_ST.z1 + 0.16, A - 0.5, A + BOAT_ST.h + 0.3],
   [-80, XS, ZR_IN, 0, DECK_U - 0.5, DECK_U + 0.6],   // costado sob o conves do bote, visto do Upper Deck
   // conveses de cima
   [UP.lift[0], UP.lift[1], UP.lift[2], UP.lift[3], BRF - 0.5, BRF + 0.6],                   // casa de maquinas do elevador

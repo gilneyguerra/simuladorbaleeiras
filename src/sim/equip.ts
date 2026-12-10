@@ -6,6 +6,8 @@ import { RACKS, RZ, wz, RAFTS } from './raft'
 import { LADX, lz } from './ladder'
 import { PLT, TOW } from './tow'
 import { EST, ativas } from './muster'
+import { RSC } from './nav'
+import { RS } from './rescue'
 
 export interface Foto { k: string; leg: string; src: string }
 export interface Equip { id: string; nome: string; deck: number; c: [number, number]; r: number; h: number; tag: number; hl: boolean; fotos: Foto[]; on?: () => boolean }
@@ -34,6 +36,13 @@ export const EQUIP: Equip[] = [
   { id: 'u-foam-proa', nome: 'Caixa de botoeiras dos canhões do helideck (proa)', deck: HL, c: PROA.at(...PROA.box), r: 0.4, h: 1.7, tag: 1.95, hl: true, fotos: [] },
   ...PLATS.map((q, i): Equip => ({ id: `u-mon-${i}`, nome: `Manopla do canhão de ${['proa', 'boreste', 'bombordo'][i]}`, deck: HL, c: q.c, r: 0.7, h: 1.4, tag: 1.7, hl: true, fotos: [] })),
   ...ARMARIOS.map((c, i): Equip => ({ id: `u-arm-${i ? 'be' : 'bb'}`, nome: `Armário das palamentas de combate a incêndio (${i ? 'boreste' : 'bombordo'})`, deck: BRF, c, r: 0.95, h: 2.05, tag: 2.3, hl: true, fotos: [] })),
+  // bote de resgate (Gilney, 10/12/2026): pino do turco, punho do cabo de acionamento com a botoeira, e o guincho (manivela)
+  { id: 'rs-pino', nome: 'Pino de trava do turco do bote de resgate', deck: DECK_A, c: [RSC.px, RSC.pz], r: 0.6, h: 1.0, tag: 1.3, hl: true, fotos: [] },
+  { id: 'rs-man', nome: 'Cabo de acionamento e botoeira do bote de resgate (atrás da popa)', deck: DECK_A, c: RSC.man, r: 0.75, h: 1.2, tag: 1.5, hl: true, fotos: [] },
+  { id: 'rs-plat', nome: 'Plataforma do bote de resgate: cinta de peação e embarque', deck: DECK_A + BOAT_ST.h, c: [(BOAT_ST.stairX1 + BOAT_ST.platX1) / 2, BOAT_ST.zPlat - 0.1], r: 0.6, h: 1.1, tag: 1.4, hl: true, fotos: [] },
+  { id: 'rs-caixa', nome: 'Caixa de coletes de trabalho (bote de resgate)', deck: DECK_A, c: RSC.caixa, r: 0.95, h: 1.0, tag: 1.4, hl: true, fotos: [] },
+  { id: 'rs-motor', nome: 'Console do bote de resgate: botão de partida do motor', deck: RSC.ky + 0.62, c: [RSC.bx - 1.07, RSC.bz - 0.12], r: 0.3, h: 1.15, tag: 1.5, hl: true, fotos: [], on: () => RS.bordo && !RS.livre && RS.s === 0 && RS.drop === 0 },
+  { id: 'rs-guincho', nome: 'Guincho do bote de resgate', deck: DECK_A, c: RSC.winch, r: 1.0, h: 1.7, tag: 1.9, hl: true, fotos: [] },
   // ponto de encontro (Gilney, 10/12/2026): caixas de coletes, escaninhos dos cartoes T e coordenadores (estes, so com alarme soando)
   ...EST.flatMap((E, e): Equip[] => [
     { id: `pe-cx-${e}`, nome: `Caixa de coletes salva-vidas (${E.curto})`, deck: E.y, c: E.caixa, r: 1.1, h: 1.0, tag: 1.4, hl: true, fotos: [] },
@@ -60,7 +69,7 @@ export const EQUIP: Equip[] = [
   { id: 'boat4', nome: 'Baleeira nº 4', deck: 0, c: [B4_X - 3.3, BOAT_HP[1] + 1.7], r: 0.95, h: 1.5, tag: 1.8, hl: false, fotos: [{ k: 'bal4', leg: 'Baleeira nº 4 no turco, com a escada, a plataforma de embarque e a caixa de coletes.', src: T7 }] },
   { id: 'boat1', nome: 'Baleeira nº 1', deck: 0, c: [-3.3, mz(BOAT_HP[1] + 1.7)], r: 0.95, h: 1.5, tag: 1.8, hl: false, fotos: [{ k: 'bal1', leg: 'Baleeira nº 1 no turco, a boreste, com a escada e a plataforma de embarque e o guincho.', src: T7 }] },
   { id: 'boat3', nome: 'Baleeira nº 3', deck: 0, c: [B4_X - 3.3, mz(BOAT_HP[1] + 1.7)], r: 0.95, h: 1.5, tag: 1.8, hl: false, fotos: [{ k: 'bal3', leg: 'Baleeira nº 3 no turco, a boreste, com a escada, a plataforma de embarque e as caixas de coletes.', src: T7 }] },
-  { id: 'resgate', nome: 'Bote de resgate', deck: DECK_A, c: [BOAT_ST.stairX0 + 0.6, BOAT_ST.z0 - 0.6], r: 0.9, h: 1.5, tag: 1.8, hl: false, fotos: [{ k: 'resgate', leg: 'Bote de resgate no turco, com a plataforma amarela de acesso.', src: T7 }] },
+  { id: 'resgate', nome: 'Bote de resgate', deck: DECK_A, c: [BOAT_ST.stairX0 + 0.6, BOAT_ST.z0 - 0.4], r: 0.6, h: 1.5, tag: 1.8, hl: false, fotos: [{ k: 'resgate', leg: 'Bote de resgate no turco, com a plataforma amarela de acesso.', src: T7 }] },
 ]
 /** Estado para a interface: equipamento com foto mais perto do executante (ate 2,5 m) e os botoes na tela. */
 export const EQ = { near: '' as string, els: {} as Record<string, HTMLElement | null> }

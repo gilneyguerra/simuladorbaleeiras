@@ -5,7 +5,8 @@ import { Box, Cyl } from './util'
 /** Bote de resgate rapido Stinger Jet. Fonte: Final Drawings p. 48 (NB5719) e p. 54 (NB5717); manual do bote p. 378-391.
  *  Com cota no desenho: 6 350 x 2 300 x 2 550 mm e gato a 2 060 mm acima da quilha.
  *  PROVISORIO (lido por escala, sem cota): secoes do casco, posicao do console, dos assentos e do arco de re. */
-export const STG = { loa: 6.35, boa: 2.3, h: 2.55, hookY: 2.06, hookX: -0.75, deckY: 0.62, sheer: 0.95 }
+export const STG = { loa: 6.35, boa: 2.3, h: 2.55, hookY: 2.06, hookX: -0.57,   // gato a 3 745 mm da proa (NB5719)
+  deckY: 0.62, sheer: 0.95 }
 
 const HALF = STG.loa / 2, HW = STG.boa / 2 - 0.13
 const sm = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t) }
@@ -41,9 +42,9 @@ function plateGeo(u0: number, u1: number, y: (u: number) => number, inset: numbe
 
 function collarGeo() {
   const pts: THREE.Vector3[] = []
-  for (let i = 0; i <= 30; i++) { const u = -1 + (2 * i) / 30; pts.push(new THREE.Vector3(u * HALF + (u > 0.95 ? 0.06 : 0), sheer(u) - 0.1, HW * fw(u) + 0.07)) }
-  for (let i = 30; i >= 0; i--) { const u = -1 + (2 * i) / 30; pts.push(new THREE.Vector3(u * HALF + (u > 0.95 ? 0.06 : 0), sheer(u) - 0.1, -(HW * fw(u) + 0.07))) }
-  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.2), 120, 0.13, 8, false)
+  for (let i = 0; i <= 30; i++) { const u = -1 + (2 * i) / 30; pts.push(new THREE.Vector3(u * HALF + (u > 0.95 ? 0.06 : 0), sheer(u) - 0.1, HW * fw(u) + 0.1)) }
+  for (let i = 30; i >= 0; i--) { const u = -1 + (2 * i) / 30; pts.push(new THREE.Vector3(u * HALF + (u > 0.95 ? 0.06 : 0), sheer(u) - 0.1, -(HW * fw(u) + 0.1))) }
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.2), 120, 0.17, 10, false)
 }
 
 const OR = '#ef4a17', AL = '#c5c9cd', DK = '#22262a'
@@ -57,7 +58,7 @@ export function Stinger() {
   return (
     <group>
       <mesh geometry={hull} castShadow><meshStandardMaterial color={OR} roughness={0.4} side={THREE.DoubleSide} /></mesh>
-      <mesh geometry={deck}><meshStandardMaterial color="#d9d6cc" roughness={0.85} side={THREE.DoubleSide} /></mesh>
+      <mesh geometry={deck}><meshStandardMaterial color="#e2521c" roughness={0.8} side={THREE.DoubleSide} /></mesh>
       <mesh geometry={bow}><meshStandardMaterial color={OR} roughness={0.45} side={THREE.DoubleSide} /></mesh>
       {/* defensa de espuma com capa de PVC, em toda a volta */}
       <mesh geometry={collar}><meshStandardMaterial color="#17191b" roughness={0.9} /></mesh>
@@ -71,9 +72,7 @@ export function Stinger() {
       <Box s={[0.6, 0.95, 0.78]} p={[CX, D + 0.475, 0]} c={OR} rough={0.45} />
       <Box s={[0.5, 0.06, 0.82]} p={[CX - 0.02, D + 0.98, 0]} c={DK} />
       <mesh position={[CX + 0.22, D + 1.2, 0]} rotation={[0, 0, 0.35]}><boxGeometry args={[0.02, 0.42, 0.74]} /><meshStandardMaterial color="#9fc4d6" transparent opacity={0.3} roughness={0.05} /></mesh>
-      <mesh position={[CX - 0.33, D + 0.86, 0]} rotation={[0, Math.PI / 2, 0.5]}><torusGeometry args={[0.17, 0.018, 8, 20]} /><meshStandardMaterial color={DK} roughness={0.6} /></mesh>
       <Cyl r={0.018} h={0.2} p={[CX - 0.24, D + 0.8, 0]} rot={[0, 0, 1.07]} c={DK} seg={6} />
-      <Box s={[0.03, 0.2, 0.03]} p={[CX - 0.2, D + 1.1, 0.3]} r={[0, 0, -0.4]} c={DK} />
       <Box s={[0.22, 0.02, 0.3]} p={[CX - 0.1, D + 1.02, -0.2]} c="#3a4047" />
       <Cyl r={0.05} h={0.05} p={[CX + 0.02, D + 1.04, 0.1]} c="#e9e9e2" seg={12} />
       {/* liberador do gato: punho vermelho no console (manual p. 381, 384) */}
@@ -89,7 +88,10 @@ export function Stinger() {
         </group>
       ))}
       {/* tampa do motor a re (Bukh/Steyr 236 HP com hidrojato, manual p. 379) e bocal do hidrojato no espelho */}
-      <Box s={[1.15, 0.22, 1.0]} p={[-HALF + 0.85, D + 0.11, 0]} c="#e4e2db" />
+      <Box s={[1.15, 0.22, 1.0]} p={[-HALF + 0.85, D + 0.11, 0]} c={OR} /><Box s={[0.42, 0.03, 0.3]} p={[0.1, D + 0.02, 0]} c="#c9ccd0" /><Box s={[0.34, 0.035, 0.22]} p={[0.1, D + 0.03, 0]} c="#1b1d20" />
+      {/* fitas refletivas por dentro da borda e corrimaos de inox do console (fotos de bordo, 10/12/2026) */}
+      {[-1, 1].flatMap(sd => [-1.9, -0.9, 0.1, 1.1].map(x => <Box key={`${sd}${x}`} s={[0.32, 0.07, 0.012]} p={[x, STG.sheer - 0.12, sd * (HW * fw(x / HALF) - 0.03)]} c="#f4f6f7" />))}
+      {[-0.42, 0.42].map(z => <Cyl key={z} r={0.014} h={0.5} p={[CX + 0.32, D + 0.6, z * 0.8]} c={AL} seg={6} />)}
       <Cyl r={0.17} h={0.34} p={[-HALF - 0.12, 0.3, 0]} rot={[0, 0, Math.PI / 2]} c="#8b8f93" seg={14} />
       <Box s={[0.1, 0.3, 0.36]} p={[-HALF - 0.3, 0.33, 0]} c="#6a7077" />
       {/* arco de re em tubo de aluminio, com o saco de autoadricamento, garrafa de CO2, luzes e refletor radar (manual p. 379, 391, 405) */}

@@ -1,4 +1,4 @@
-import { BEAM, BRF, COLETES, MB, MC, XFB } from './nav'
+import { BEAM, BRF, COLETES, DECK_B, MB, MK, PASS, bolaB } from './nav'
 import { M } from './state'
 import { PICK } from './fire'
 import * as sfx from './sfx'
@@ -8,7 +8,8 @@ import * as sfx from './sfx'
 // commander), que fica em pe ao lado do escaninho; e assume uma bola preta do piso, a proxima livre na sequencia da
 // contagem. A interacao termina quando o alarme e silenciado (o mesmo botao que o ligou).
 // Onde: alarme de GAS -> ponto de encontro em frente a sala de briefing do helideck (o H2S e pesado e desce; o local e alto
-// e ventilado). Demais alarmes -> pontos de encontro das baleeiras, nos dois bordos.
+// e ventilado). Demais alarmes -> pontos de encontro das baleeiras, nos dois bordos, que ficam no DECK B, em frente as
+// balsas (correcao de Gilney, 10/12/2026); depois da contagem sobe-se a escada para a baleeira (ainda NAO simulado).
 // Bordo: camarote terminado em numero IMPAR -> estacao impar (baleeira 1, boreste); PAR -> estacao par (baleeira 2, bombordo).
 // A pessoa ja esta com o EPI completo. A numeracao do piso nao tem relacao com o numero da baleeira.
 // PROVISORIO (nao informado): formato do numero do camarote; quantas pessoas por estacao (aqui, 90 em cada); o ritmo de
@@ -26,24 +27,32 @@ export type V2 = [number, number]
 export interface Est { nome: string; curto: string; y: number; sb: boolean; brf: boolean; n0: number; bal: number
   caixa: V2; caixaN: V2; esc: V2; escN: V2; osc: V2; oscYaw: V2; ent: V2; face: V2; bola: (n: number) => V2; rota: (fase: 0 | 1, b?: V2) => [number, number, number][] }
 const mir = (p: V2, sb: boolean): V2 => (sb ? [p[0], -BEAM - p[1]] : p)
+// Rotas dos demais tripulantes (Gilney, 10/12/2026): ninguem atravessa estrutura nem quem ja esta em posicao. Por isso a
+// chegada (caixa de coletes, escaninho, coordenador) nunca usa o mesmo caminho da ida para a bola, e cada coluna de bolas
+// enche do fundo para a entrada, com a pessoa chegando por uma faixa vazia ao lado da coluna.
 function estBrf(sb: boolean): Est {
   const s = sb ? -1 : 1, cw = (MB.zo - MB.zi) / MB.cols, rw = (MB.x1 - MB.x0) / MB.rows, z1 = sb ? CL - MB.zi : CL + MB.zo
-  const bola = (n: number): V2 => { const k = n - 1, ci = Math.floor(k / MB.rows), ri = k % MB.rows; return [MB.x0 + (ri + 0.5) * rw, z1 - (ci + 0.5) * cw] }
+  // cada coluna (ao longo de x) enche de vante para re: a bola 1 da coluna e a mais distante do corredor de chegada
+  const bola = (n: number): V2 => { const k = n - 1, ci = Math.floor(k / MB.rows), ri = k % MB.rows; return [MB.x1 - (ri + 0.5) * rw, z1 - (ci + 0.5) * cw] }
   const cx = COLETES[sb ? 1 : 0]
   return { nome: `Ponto de encontro da sala de briefing · ${sb ? 'boreste' : 'bombordo'}`, curto: `sala de briefing, ${sb ? 'boreste' : 'bombordo'}`, y: BRF, sb, brf: true, n0: sb ? 91 : 1, bal: 0,
-    caixa: cx.c, caixaN: cx.n, esc: [-3.4, CL + s * 3.9], escN: [1, 0], osc: [-2.85, CL + s * 2.75], oscYaw: [1, 0], ent: [-13.5, CL + s * 11.4], face: [1, 0], bola,
-    // fase 0: da escada ate o coordenador; fase 1: do coordenador ate a bola b, entrando pela listra entre as colunas
-    rota: (fase, b) => fase === 0 ? [[-0.5, CL + s * 9.55, 1.6], [-2.8, CL + s * 8.8, 0], [-2.8, CL + s * 4.0, 1.3], [-2.75, CL + s * 3.45, 0.9]]
-      : [[-2.8, b![1] + cw / 2, 0], [b![0], b![1] + cw / 2, 0], [b![0], b![1], 0]] }
+    // caixa junto ao guarda-corpo de fora, a re; escaninho na antepara lateral da sala; coordenador na quina de vante da sala
+    caixa: cx.c, caixaN: cx.n, esc: [-5.0, CL + s * 5.0], escN: [0, s], osc: [-3.85, CL + s * 5.5], oscYaw: [0.2, s], ent: [-13.5, CL + s * 11.4], face: [1, 0], bola,
+    // fase 0: da escada ate o coordenador, por fora; fase 1: pelo corredor de re ate a faixa vazia ao lado da coluna (a coluna seguinte) e dai a bola
+    rota: (fase, b) => fase === 0 ? [[-12.2, CL + s * 9.9, 0], [-10.5, CL + s * 9.75, 1.6], [-5.0, CL + s * 5.95, 1.3], [-3.9, CL + s * 6.35, 0.9]]
+      : [[-2.8, CL + s * 6.35, 0], [-2.8, b![1] - cw, 0], [b![0], b![1] - cw, 0], [b![0], b![1], 0]] }
 }
 function estBal(sb: boolean): Est {
-  const cw = (MC.x1 - MC.x0) / MC.cols, rh = (MC.z1 - MC.z0) / MC.rows, m = (p: V2) => mir(p, sb), s = sb ? -1 : 1
-  const bola = (n: number): V2 => { const k = n - 1, ci = Math.floor(k / MC.rows), ri = k % MC.rows; return m([MC.x0 + (ci + 0.5) * cw, MC.z1 - (ri + 0.5) * rh]) }
+  const m = (p: V2) => mir(p, sb), s = sb ? -1 : 1
+  const bola = (n: number): V2 => { const q = bolaB(n); return m([q[0], q[1]]) }
   const cx = COLETES[sb ? 3 : 2], w = (x: number, z: number, p: number): [number, number, number] => { const q = m([x, z]); return [q[0], q[1], p] }
-  return { nome: `Ponto de encontro da baleeira nº ${sb ? 1 : 2} · ${sb ? 'boreste' : 'bombordo'}`, curto: `baleeira nº ${sb ? 1 : 2}, ${sb ? 'boreste' : 'bombordo'}`, y: 0, sb, brf: false, n0: 1, bal: sb ? 1 : 2,
-    caixa: cx.c, caixaN: cx.n, esc: m([7.3, -7.7]), escN: [0, s], osc: m([XFB - 0.3, -6.95]), oscYaw: [-0.6, s * 0.8], ent: m([-19.0, -7.0]), face: [0, s], bola,
-    rota: (fase, b) => fase === 0 ? [w(-16.2, -4.9, 0), w(-9.6, -4.9, 0), w(-8.6, -2.75, 1.6), w(-7.4, -4.9, 0), w(7.25, -4.9, 0), w(7.25, -6.8, 1.3), w(7.3, -6.75, 0.9)]
-      : [w(7.25, -4.9, 0), [b![0] - cw / 2, mir([0, -4.9], sb)[1], 0], [b![0] - cw / 2, b![1], 0], [b![0], b![1], 0]] }
+  return { nome: `Ponto de encontro da baleeira nº ${sb ? 1 : 2} · Deck B, ${sb ? 'boreste' : 'bombordo'}`, curto: `baleeira nº ${sb ? 1 : 2}, Deck B, ${sb ? 'boreste' : 'bombordo'}`, y: DECK_B, sb, brf: false, n0: 1, bal: sb ? 1 : 2,
+    // tudo na face de vante do bloco que estreita o corredor: caixa de coletes, escaninho e coordenador, nessa ordem, de dentro para fora
+    caixa: cx.c, caixaN: cx.n, esc: m([PASS.xWide, -2.2]), escN: [1, 0], osc: m([-8.0, -0.95]), oscYaw: [1, s * -0.35], ent: m([-19.0, -6.55]), face: [0, s], bola,
+    // fase 0: corredor estreito, caixa, escaninho, coordenador; fase 1: passagem geral, corredor vizinho da coluna, bola
+    rota: (fase, b) => { if (fase === 0) return [w(-6.85, -6.55, 0), w(-6.85, -4.2, 1.6), w(-7.4, -2.9, 0), w(-7.45, -2.2, 1.3), w(-7.3, -1.25, 0.9)]
+      const n = Math.round((mir(b!, sb)[1] - MK.z0) / MK.rz - 0.5), c = Math.round((b![0] - MK.x0) / MK.p - 0.5), xa = MK.x0 + ((c % 3 === 0 ? c + 1 : c - 1) + 0.5) * MK.p; void n
+      return [w(-6.2, -1.5, 0), w(-5.85, MK.zp, 0), w(xa, MK.zp, 0), [xa, b![1], 0], [b![0], b![1], 0]] } }
 }
 /** Estacoes: 0 e 1 = sala de briefing (BB, BE); 2 = baleeira 2 (BB); 3 = baleeira 1 (BE). */
 export const EST: Est[] = [estBrf(false), estBrf(true), estBal(false), estBal(true)]
@@ -151,7 +160,7 @@ export function pegaCartao(e: number, k: number) {
   if (AB.al < 0) { AB.bad = true; AB.msg = 'Nenhum alarme soando: os cartões T ficam no escaninho. Ligue um alarme no quadro de alarmes para começar.'; return }
   if (AB.cartao > 0) { ok(AB.cartao === 1 ? 'Você já está com o seu cartão T: entregue ao coordenador.' : 'O seu cartão já foi entregue ao coordenador.'); return }
   if (AB.colete < 4) { erro(`Antes do cartão T: ${AB.colete === 0 ? 'pegue o colete salva-vidas na caixa laranja e vista' : 'termine de vestir o colete (tecla E)'}.`); return }
-  if (EST[e].brf !== ALARMES[AB.al].brf) { erro(ALARMES[AB.al].brf ? 'Alarme de GÁS: o ponto de encontro é em frente à sala de briefing do helideck (local alto e ventilado; o H2S é pesado e desce). O seu cartão T está no escaninho de lá.' : `${ALARMES[AB.al].n}: o ponto de encontro é na estação das baleeiras (Deck C). O ponto em frente à sala de briefing só é usado no alarme de gás.`); return }
+  if (EST[e].brf !== ALARMES[AB.al].brf) { erro(ALARMES[AB.al].brf ? 'Alarme de GÁS: o ponto de encontro é em frente à sala de briefing do helideck (local alto e ventilado; o H2S é pesado e desce). O seu cartão T está no escaninho de lá.' : `${ALARMES[AB.al].n}: o ponto de encontro é no Deck B, em frente às balsas salva-vidas. O ponto em frente à sala de briefing só é usado no alarme de gás.`); return }
   if (e !== AB.est) { erro(`O camarote ${AB.cab} termina em número ${bordo()}: o seu cartão T está no escaninho de ${EST[AB.est].sb ? 'BORESTE' : 'BOMBORDO'}${EST[AB.est].bal ? ` (baleeira nº ${EST[AB.est].bal})` : ''}.`); return }
   if (k !== AB.meu) { erro(`Este cartão é de ${sl.nome}. Pegue o cartão com o SEU nome: ${AB.nome}.`); return }
   sl.on = false; AB.ver[e]++; AB.cartao = 1; sfx.clunk(); ok('Cartão T na mão. Entregue ao coordenador, em pé ao lado do escaninho.')
@@ -175,7 +184,8 @@ export function stepMuster(dt: number) {
   // um clique que nenhum equipamento aproveitou num quadro inteiro e descartado
   if (PICK.req) { if (reqVisto === PICK.req) PICK.req = null; else reqVisto = PICK.req } else reqVisto = null
   const perto = (p: V2, y: number, r: number) => Math.abs(M.py - y) < 0.5 && Math.hypot(M.px - p[0], M.pz - p[1]) < r
-  AB.nc = EST.findIndex(E => perto(E.caixa, E.y, 1.9)); AB.ne = EST.findIndex(E => perto(E.esc, E.y, 1.7))
+  AB.nc = EST.findIndex(E => perto(E.caixa, E.y, 1.9)); AB.ne = EST.findIndex(E => perto(E.esc, E.y, 1.7)); if (AB.ne < 0) AB.hover = -1
+  if (AB.nc >= 0 && AB.ne >= 0) { const d = (p: V2) => Math.hypot(M.px - p[0], M.pz - p[1]); if (d(EST[AB.nc].caixa) < d(EST[AB.ne].esc)) AB.ne = -1; else AB.nc = -1 }   // caixa e escaninho lado a lado: vale o mais proximo
   AB.no = ativas().find(e => perto(EST[e].osc, EST[e].y, 1.8)) ?? -1
   if (AB.fimT > 0) AB.fimT -= dt
   if (AB.al < 0) return

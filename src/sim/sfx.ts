@@ -3,7 +3,7 @@
 import { SONS } from '../sons'
 
 let ctx: AudioContext | null = null, noise: AudioBuffer | null = null
-let humO: OscillatorNode | null = null, humG: GainNode | null = null, runG: GainNode | null = null
+let humO: OscillatorNode | null = null, humG: GainNode | null = null, runG: GainNode | null = null, marG: GainNode | null = null
 
 /** Cria o audio no primeiro gesto do usuario (os navegadores exigem). */
 export function wake() {
@@ -18,6 +18,9 @@ export function wake() {
     const src = ctx.createBufferSource(); src.buffer = noise; src.loop = true
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 0.6
     runG = ctx.createGain(); runG.gain.value = 0; src.connect(bp).connect(runG).connect(ctx.destination); src.start()
+    const sm = ctx.createBufferSource(); sm.buffer = noise; sm.loop = true; sm.playbackRate.value = 0.7
+    const lpm = ctx.createBiquadFilter(); lpm.type = 'lowpass'; lpm.frequency.value = 1500
+    marG = ctx.createGain(); marG.gain.value = 0; sm.connect(lpm).connect(marG).connect(ctx.destination); sm.start()
     void carrega()
   } catch { ctx = null }
 }
@@ -54,6 +57,21 @@ export function walk(modo: 0 | 1 | 2) {
 /** Canhoes de espuma do helideck abertos: som gravado enviado por Gilney (09/12/2026), repetido enquanto houver canhao aberto. */
 export function canhao(level: number) { if (level > 0.02) vol(liga('canhao', 0.3, 6.6), Math.min(1, level)); else desliga('canhao') }
 export function motor(on: boolean, perto: number) { if (on) vol(liga('motor', 4.2, 6.8), 0.8 * perto, 0.15); else desliga('motor') }
+/** Motor diesel do bote de resgate e das baleeiras: gravacoes enviadas por Gilney (10/12/2026). "partida" toca uma vez
+ *  (arquivo engine-start, trecho da partida ate o motor pegar) e depois fica o "diesel" (arquivo caterpillar-c15, trecho de
+ *  10 s emendado para repetir). nivel = 0 (marcha lenta) a 1 (toda a forca): sobe o volume e o giro. */
+let dOn = false, dT = 0, dPart: AudioBufferSourceNode | null = null
+export function diesel(on: boolean, nivel = 0) {
+  if (!ctx) return
+  if (on && !dOn) { dOn = true; dT = ctx.currentTime
+    if (buf.partida) { const s = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = 0.9; s.buffer = buf.partida; s.connect(g).connect(ctx.destination); s.start(); dPart = s } }
+  if (!on && dOn) { dOn = false; desliga('diesel'); try { dPart?.stop() } catch { /* ja parado */ } dPart = null }
+  if (on) { const k = Math.min(1, Math.max(0, (ctx.currentTime - dT - 1.5) / 1.8)), v = liga('diesel', 0.08, 9.95)
+    if (v?.src) v.src.playbackRate.setTargetAtTime(0.82 + 0.5 * nivel, ctx.currentTime, 0.3)
+    vol(v, k * (0.3 + 0.3 * nivel), 0.2) }
+}
+/** Agua correndo pelo casco do bote que navega (ruido filtrado, sintetizado): 0 a 1. */
+export function esteira(level: number) { if (ctx && marG) marG.gain.setTargetAtTime(level * 0.22, ctx.currentTime, 0.25) }
 /** Guincho da baleeira (e do bote de resgate) arriando ou icando: toca enquanto houver movimento. */
 export function winch(on: boolean) { if (on) vol(liga('guincho', 0.4, 2.9), 0.7); else desliga('guincho') }
 function burst(freq: number, q: number, dur: number, vol: number, type: BiquadFilterType = 'bandpass') {
@@ -119,4 +137,4 @@ export function alarme(id: string | null) {
     alT = window.setTimeout(ciclo, (t - ctx.currentTime - 0.06) * 1000) }
   ciclo()
 }
-export const estado = () => ({ alarme: alId, agua: nAgua, tiro: nTiro, prontos: Object.keys(buf), vozes: Object.fromEntries(Object.entries(voz).map(([k, v]) => [k, v.src ? Number(v.g.gain.value.toFixed(2)) : -1])) })
+export const estado = () => ({ diesel: dOn, alarme: alId, agua: nAgua, tiro: nTiro, prontos: Object.keys(buf), vozes: Object.fromEntries(Object.entries(voz).map(([k, v]) => [k, v.src ? Number(v.g.gain.value.toFixed(2)) : -1])) })

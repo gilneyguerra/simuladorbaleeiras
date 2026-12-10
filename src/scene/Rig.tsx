@@ -6,6 +6,7 @@ import { DECK_B, blocked, floorAt, nearestFloor, BEAM, XFB, BOW_LEN, bowHalf } f
 import { F as FM, monAim, stepFoam } from '../sim/heli'
 import { HL, MON, PLATS, PLAT_H } from '../sim/nav'
 import { stepFire } from '../sim/fire'
+import { RS, corteBote, leme, poseBote, stepRescue } from '../sim/rescue'
 import { AB, EST, alarmeLiga, alarmePara, stepMuster } from '../sim/muster'
 import { ceilAt } from '../sim/nav'
 import { J as JMP } from '../sim/jump'
@@ -49,9 +50,9 @@ export function Rig() {
   const free = useRef({ on: false, yaw: 0, pitch: 0, floor: 0, step: '' })
   const memo = useRef({ lido: false, t: 0 })
   const tpD = useRef(4.2)
-  const tetoY = useRef(99), tpC = useRef(4.2), holdPrev = useRef(-1)
+  const tetoY = useRef(99), tpC = useRef(4.2), holdPrev = useRef(-1), bordoPrev = useRef(false)
   ;(window as unknown as { __tow?: unknown }).__tow = { n: TOW.n, plt: PLT.stand, tie: PLT.tie, valve: TOW.valve, lever: TOW.stand }
-  ;(window as unknown as { __sim?: unknown }).__sim = { floorAt, ab: AB, est: EST, alLiga: alarmeLiga, alPara: alarmePara, abStep: (n: number) => { for (let i = 0; i < n; i++) stepMuster(0.1) }, foam: FM, pos: pos.current, free: free.current, info: gl.info, raft: RB, anc: A, snd: sfx.estado,   // leitura para testes
+  ;(window as unknown as { __sim?: unknown }).__sim = { floorAt, rs: RS, ab: AB, est: EST, alLiga: alarmeLiga, alPara: alarmePara, abStep: (n: number) => { for (let i = 0; i < n; i++) stepMuster(0.1) }, foam: FM, pos: pos.current, free: free.current, info: gl.info, raft: RB, anc: A, snd: sfx.estado,   // leitura para testes
     // auxilio de teste: leva o executante a um ponto (piso mais proximo de y), olhando na direcao yaw
     tp: (x: number, y: number, z: number, yaw = Math.PI) => { const f = free.current; pos.current.set(x, nearestFloor(x, z, y) + EYE, z); f.on = true; f.step = R.step?.id ?? ''; f.yaw = yaw; f.pitch = -0.25; f.floor = pos.current.y - EYE } }
   useFrame((_, dtRaw) => {
@@ -61,12 +62,15 @@ export function Rig() {
       pos.current.set(x, nearestFloor(x, z, y) + EYE, z); f.on = true; f.step = R.step.id; f.yaw = yaw; f.pitch = -0.12; f.floor = pos.current.y - EYE; A.view = 0 }
     const mov0 = M.swing + M.drop
     stepSim(dt)
-    sfx.winch(Math.abs(M.swing + M.drop - mov0) > 1e-6)      // guincho da baleeira: toca enquanto ela arria ou e icada
+    sfx.winch(Math.abs(M.swing + M.drop - mov0) > 1e-6 || RS.mov)      // guincho da baleeira: toca enquanto ela arria ou e icada
+    sfx.diesel(RS.motor > 0 || M.engine, RS.livre ? Math.abs(RS.vel) / 11 : 0)      // motor do bote de resgate ou da baleeira (sons gravados)
+    sfx.esteira(RS.livre && RS.bordo ? 0.12 + 0.88 * Math.min(1, Math.abs(RS.vel) / 9) : 0)
     stepAnchor(dt)
     stepRaft()
     stepTow(dt)
     stepFoam(dt)
     stepFire(dt)
+    stepRescue(dt)
     stepMuster(dt)
     stepLadder(dt)
     const st = R.step, cam = st?.cam, f = free.current, k = R.keys
@@ -91,7 +95,7 @@ export function Rig() {
     }
     if (f.on) {
       // em corte de camera, o mouse gira a camera do corte (e nao o executante)
-      const ck = A.view || TW.view || LD.view || RB.busy ? `${A.view}|${TW.view}|${LD.view}|${RB.cap}` : ''
+      const ck = A.view || TW.view || LD.view || RB.busy || RS.view ? `${A.view}|${TW.view}|${LD.view}|${RB.cap}|${RS.view}` : ''
       if (ck !== orb.key) { orb.key = ck; orb.yaw = 0; orb.pitch = 0 }
       if (ck) { orb.yaw -= R.look.yaw; orb.pitch += R.look.pitch }
       else { f.yaw -= R.look.yaw; f.pitch = Math.max(-PMAX, Math.min(PMAX, f.pitch + R.look.pitch)) }
@@ -100,7 +104,7 @@ export function Rig() {
       let mx = 0, mz = 0
       if (k.w) { mx += fx; mz += fz } if (k.s) { mx -= fx; mz -= fz }
       if (k.d) { mx += fz; mz -= fx } if (k.a) { mx -= fz; mz += fx }
-      if (A.view || RB.busy || TW.view || LD.view || LD.desc >= 0 || FM.hold >= 0) { mx = 0; mz = 0 }      // em corte de camera o executante nao anda
+      if (A.view || RB.busy || TW.view || LD.view || LD.desc >= 0 || FM.hold >= 0 || RS.bordo) { mx = 0; mz = 0 }      // em corte de camera o executante nao anda
       const len = Math.hypot(mx, mz), x0 = pos.current.x, z0 = pos.current.z
       if (len > 0) {
         const v = ((k.run ? 4.2 : 2.3) * dt) / len, p = pos.current
@@ -121,8 +125,13 @@ export function Rig() {
       }
       M.crouch += (cr - M.crouch) * Math.min(1, dt * 6)
       pos.current.y += (f.floor + EYE + M.lift - M.crouch - pos.current.y) * Math.min(1, dt * 10)
+      // a bordo do bote de resgate: o executante fica no posto do timoneiro e acompanha o bote (e o rumo dele)
+      if (RS.bordo) { const h = leme(); pos.current.set(h[0], h[1] + 1.27, h[2]); f.floor = h[1]; f.yaw += RS.dpsi; if (!bordoPrev.current) { f.yaw = h[3]; f.pitch = -0.1 }
+        const dy = f.yaw - h[3]; RS.fora = RS.livre && Math.abs(Math.atan2(Math.sin(dy), Math.cos(dy))) > 0.6 }      // olhando em volta, fora do rumo do bote
+      else RS.fora = false
+      bordoPrev.current = RS.bordo
       // passada: as pernas e o balanco da cabeca seguem a distancia realmente andada (uma passada a cada 0,75 m)
-      const walked = Math.hypot(pos.current.x - x0, pos.current.z - z0)
+      const walked = RS.bordo ? 0 : Math.hypot(pos.current.x - x0, pos.current.z - z0)      // a bordo do bote quem se move e o bote: sem passos
       M.blocked = len > 0 && walked < 1e-5
       M.px = pos.current.x; M.py = f.floor; M.pz = pos.current.z
       M.walkPhase += (walked * Math.PI) / 0.75
@@ -146,6 +155,12 @@ export function Rig() {
       { const lc = ladCut()                                    // escada quebra-peito e balsa: nas passagens o olhar e dirigido; na escada e na balsa, e o do mouse
         if (LD.face !== null) { f.yaw = LD.face; f.pitch = -0.35; LD.face = null }
         if (lc) { want.set(...lc.p); if (lc.t) dir.set(lc.t[0] - lc.p[0], lc.t[1] - lc.p[1], lc.t[2] - lc.p[2]).normalize(); lookAtSim(camera, want, dir); return } }
+      if (RS.view === 5) { const q = poseBote(), az = q[3] + Math.PI + orb.yaw      // camera em volta do bote: o mouse gira; comeca por tras, um pouco acima
+        orb.pitch = Math.max(-0.3, Math.min(1.1, orb.pitch)); const el = 0.3 + orb.pitch, Rr = 8.5
+        want.set(q[0] + Rr * Math.cos(el) * Math.cos(az), Math.max(WATER_Y + 0.6, q[1] + 1.1 + Rr * Math.sin(el)), q[2] + Rr * Math.cos(el) * Math.sin(az))
+        dir.set(q[0] - want.x, q[1] + 1.1 - want.y, q[2] - want.z).normalize(); lookAtSim(camera, want, dir); return }
+      { const cb = corteBote()                                // bote de resgate: contrapeso, turco e bote visto de cima
+        if (cb) { want.set(...cb[0]); dir.set(cb[1][0] - cb[0][0], cb[1][1] - cb[0][1], cb[1][2] - cb[0][2]); cutLook(camera, want, dir.normalize()); return } }
       if (LD.view && LD.near >= 0) { const l = LADS[LD.near], d = Math.min(l.out, LEN)      // por fora do costado, olhando a escada
         want.set(LADX + 7, DECK_B - 1 - d * 0.35, lz(l.sb, 9 + d * 0.3)); dir.set(LADX - want.x, DECK_B - 0.5 - d * 0.5 - want.y, lz(l.sb, 0.2) - want.z); cutLook(camera, want, dir.normalize()); return }
       if (TW.view === 1) { const [lx, lz] = TOW.lead, [nx, nz] = TOW.n, dn = Math.min(TW.out, 9)      // por fora do costado, olhando a buzina e a ponta do cabo
@@ -186,6 +201,8 @@ export function Rig() {
         dir.set(Math.cos(pt) * fx, Math.sin(pt), Math.cos(pt) * fz)
         lookAtSim(camera, want, dir); return
       }
+      if (RS.bordo && RS.livre) { const rel = f.yaw - RS.psi, pt = f.pitch + RS.arf * Math.cos(rel)      // a camera acompanha o caturro e o balanco do bote
+        dir.set(Math.cos(pt) * fx, Math.sin(pt), Math.cos(pt) * fz); lookAtSim(camera, pos.current, dir, 0); camera.rotateZ((RS.bal + RS.balx) * Math.cos(rel)); return }
       lookAtSim(camera, pos.current, dir, M.bob)
       return
     }
