@@ -98,7 +98,7 @@ function arrowTex() {
  *  circulo preto com o numero em branco, de 1 a cols x rows. Sem alongZ, as colunas se sucedem ao longo de x (listras
  *  atravessadas) e os numeros se leem de frente para bombordo; com alongZ, sucedem-se ao longo de z e leem-se de frente
  *  para vante. flip: bordo espelhado. PROVISORIO: numero de colunas, espacamento e sentido da numeracao. */
-export function Muster({ x0, x1, z0, z1, y, cols, rows, alongZ, flip }: { x0: number; x1: number; z0: number; z1: number; y: number; cols: number; rows: number; alongZ?: boolean; flip?: boolean }) {
+export function Muster({ x0, x1, z0, z1, y, cols, rows, alongZ, flip, start = 1 }: { x0: number; x1: number; z0: number; z1: number; y: number; cols: number; rows: number; alongZ?: boolean; flip?: boolean; start?: number }) {
   const tex = useMemo(() => { const k = 110, W = Math.round((x1 - x0) * k), H = Math.round((z1 - z0) * k), c = document.createElement('canvas'); c.width = W; c.height = H
     const g = c.getContext('2d')!; g.clearRect(0, 0, W, H)
     const cw = (alongZ ? H : W) / cols, rh = (alongZ ? W : H) / rows, r = Math.min(cw, rh, 0.5 * k) * 0.42
@@ -109,8 +109,8 @@ export function Muster({ x0, x1, z0, z1, y, cols, rows, alongZ, flip }: { x0: nu
       const px = alongZ ? (ri + 0.5) * rh : (ci + 0.5) * cw, py = alongZ ? (ci + 0.5) * cw : (ri + 0.5) * rh
       g.save(); g.translate(px, py); g.fillStyle = '#111'; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill()
       g.rotate(alongZ ? Math.PI / 2 : 0); if (flip) g.scale(-1, 1)
-      g.fillStyle = '#fff'; g.fillText(String(ci * rows + ri + 1), 0, r * 0.06); g.restore() }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t }, [x0, x1, z0, z1, cols, rows, alongZ, flip])
+      g.fillStyle = '#fff'; g.fillText(String(ci * rows + ri + start), 0, r * 0.06); g.restore() }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t }, [x0, x1, z0, z1, cols, rows, alongZ, flip, start])
   return <mesh position={[(x0 + x1) / 2, y + 0.03, (z0 + z1) / 2]} rotation={[-Math.PI / 2, 0, 0]} scale={[1, -1, 1]}><planeGeometry args={[x1 - x0, z1 - z0]} /><meshBasicMaterial map={tex} transparent side={THREE.DoubleSide} /></mesh>
 }
 
@@ -521,8 +521,7 @@ export function Route() {
         </group>
       ))}
       <Box s={[0.5, 1.0, 0.35]} p={[XS + 0.45, A + 0.6, zc + w * 0.2]} c="#c0201c" />
-      {/* caixa de coletes no conves das baleeiras */}
-      <Box s={[1.8, 0.9, 1.0]} p={[-8.6, 0.45, -1.6]} c="#e8641f" /><Box s={[1.84, 0.06, 1.04]} p={[-8.6, 0.92, -1.6]} c="#d95a1a" />
+      {/* as caixas de coletes do Deck C agora sao interativas: ficam em MusterFix (Muster.tsx) */}
     </group>
   )
 }

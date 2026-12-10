@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { Box, Cyl, RailSeg } from './util'
-import { inHeli, PLATS, PLAT_H, PROA, ARMARIOS, BEAM, BRF, COLS, FWD, HACC, PAT, DECK_B, HELI, HL, LAT_Z, NAV, PCUT, PIPE, ST, UP, XC, XFB, XS, mz } from '../sim/nav'
+import { MB, inHeli, PLATS, PLAT_H, PROA, ARMARIOS, BEAM, BRF, COLS, FWD, HACC, PAT, DECK_B, HELI, HL, LAT_Z, NAV, PCUT, PIPE, ST, UP, XC, XFB, XS, mz } from '../sim/nav'
 import { Lane, Muster } from './Route'
 import { BICO, CAIXAS, F, TIL, V0, bico } from '../sim/heli'
 import { G as FG, PECAS, PICK, PRAT, fireWear } from '../sim/fire'
@@ -535,8 +535,8 @@ export function Upper() {
       {/* ponto de encontro a vante da sala de briefing: colunas em laranja e posicoes 1 a 90 */}
       {/* contagem GLOBAL do POB (Gilney, 10/12/2026): 180 posicoes, 90 do lado de bombordo (1 a 90) e 90 do lado de boreste
           (91 a 180), separados por uma coluna em branco de 1,1 m no eixo, entre as listras laranjas dos dois blocos. Numeracao por bordo: PROVISORIA */}
-      <Muster x0={UP.muster[0]} x1={UP.muster[1]} z0={CL + 0.55} z1={UP.muster[3]} y={BRF} cols={9} rows={10} alongZ />
-      <Muster x0={UP.muster[0]} x1={UP.muster[1]} z0={UP.muster[2]} z1={CL - 0.55} y={BRF} cols={9} rows={10} alongZ start={91} />
+      <Muster x0={MB.x0} x1={MB.x1} z0={CL + MB.zi} z1={CL + MB.zo} y={BRF} cols={MB.cols} rows={MB.rows} alongZ />
+      <Muster x0={MB.x0} x1={MB.x1} z0={CL - MB.zo} z1={CL - MB.zi} y={BRF} cols={MB.cols} rows={MB.rows} alongZ start={91} />
       {/* ---- escadas de vante: do conves da sala de briefing para o helideck ---- */}
       <HeliAccess s={1} /><HeliAccess s={-1} />
       {/* ---- helideck: octogono verde, circulo e H, rede de protecao, trelica de apoio e canhoes de espuma ---- */}

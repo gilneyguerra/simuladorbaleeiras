@@ -23,7 +23,7 @@ export function Highlights() {
     let best = '', bd = 2.5
     EQUIP.forEach((e, i) => {
       const d = Math.hypot(M.px - e.c[0], M.pz - e.c[1]), same = Math.abs(M.py - e.deck) < 0.5 && free && !cut
-      const g = refs.current[i]; if (g) g.visible = same && e.hl && d < 1.5 + e.r
+      const g = refs.current[i]; if (g) g.visible = same && e.hl && d < 1.5 + e.r && (!e.on || e.on())
       const el = EQ.els[e.id]; if (!el) return
       let on = same && e.fotos.length > 0 && d < 9
       if (on) { v.set(e.c[0], e.deck + e.tag, -e.c[1]).project(camera); on = v.z < 1 && Math.abs(v.x) < 0.97 && Math.abs(v.y) < 0.92

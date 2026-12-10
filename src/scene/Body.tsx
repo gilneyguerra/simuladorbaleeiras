@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { A } from '../sim/anchor'
@@ -7,6 +7,8 @@ import { L as LD } from '../sim/ladder'
 import { B as RB } from '../sim/raft'
 import { M, R } from '../sim/state'
 import { G as FG } from '../sim/fire'
+import { AB } from '../sim/muster'
+import { coleteMonta } from './colete'
 
 // Corpo do executante em primeira pessoa: tronco, pernas e botas, vistos ao olhar para baixo.
 // Mesmas cores do macacao e das botas dos tripulantes (Crew.tsx).
@@ -48,6 +50,7 @@ export function Body() {
   const g = useRef<THREE.Group>(null!)
   const hipL = useRef<THREE.Group>(null!), hipR = useRef<THREE.Group>(null!), kneeL = useRef<THREE.Group>(null!), kneeR = useRef<THREE.Group>(null!)
   const seat = useRef(0)
+  const col = useMemo(coleteMonta, [])                              // colete salva-vidas vestido (rotina do ponto de encontro)
   const { camera } = useThree()
   useFrame((_, dt) => {
     camera.getWorldDirection(dir)
@@ -55,6 +58,7 @@ export function Body() {
     PER.color.set(calca ? NAVY : MAC); PER2.color.set(calca ? NAVY2 : MAC2); FX_P.color.set(calca ? AMAR : FAIXA)
     TOR.color.set(capa ? NAVY : MAC); TOR2.color.set(capa ? NAVY2 : MAC2); FX_T.color.set(capa ? AMAR : FAIXA); SOL.color.set(bota ? '#e8c21c' : '#0b0c0d')
     g.current.traverse(o => { const k = o.userData.bombeiro; if (k) o.visible = k === 'bota' ? bota : k === 'cinto' ? cinto : capa })
+    col.g.visible = AB.colete >= 2; col.estado(AB.colete)
     const yaw = Math.atan2(dir.z, dir.x)
     // os pes ficam no piso; o balanco da cabeca nao leva o corpo junto
     g.current.visible = !A.view && !TW.view && !LD.view && LD.desc < 0 && !RB.busy && M.tpK < 0.5
@@ -77,6 +81,7 @@ export function Body() {
       <mesh userData={{ bombeiro: 'cinto' }} visible={false} position={[0, 1.08, -0.2]} scale={[1.45, 1, 0.78]}><cylinderGeometry args={[0.142, 0.142, 0.055, 22]} /><meshStandardMaterial color="#e2701c" roughness={0.6} /></mesh>
       <mesh userData={{ bombeiro: 'capa' }} visible={false} position={[0, 0.86, -0.17]} scale={[1.45, 1, 0.82]}><cylinderGeometry args={[0.15, 0.165, 0.3, 22, 1, true]} /><meshStandardMaterial color={NAVY} roughness={0.85} side={THREE.DoubleSide} /></mesh>
       <mesh position={[0, 0.96, -0.15]} scale={[1.5, 0.75, 0.85]}><sphereGeometry args={[0.135, 18, 12]} /><primitive object={TOR2} attach="material" /></mesh>
+      <primitive object={col.g} position={[0, 0.84, -0.2]} scale={[1.04, 1, 1.0]} />
       <Leg side={-1} hip={hipL} knee={kneeL} /><Leg side={1} hip={hipR} knee={kneeR} />
     </group>
   )

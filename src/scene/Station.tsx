@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { BOAT, BP, DAVIT, WATER_Y } from '../sim/dims'
 import { S, M, pose } from '../sim/state'
 import { Box, Cyl, Rope, RailSeg, Static } from './util'
+import { MusterFix } from './Muster'
 import { ShipAft } from './Ship'
 import { Upper } from './Upper'
 import { Lifeboat } from './Lifeboat'
@@ -249,6 +250,7 @@ export function Station() {
       <Box s={[80 + XC, 24 + DECK_A - RISE, BEAM]} p={[(XC - 80) / 2, (-24 + DECK_A - RISE) / 2, CL]} c="#c9cbc9" rough={0.9} />
       <ShipAft deckY={DECK_A - RISE} />
       <Upper />
+      <MusterFix />
       <Box s={[80 + XS, 24 + DECK_A, -ZR_IN]} p={[(XS - 80) / 2, (-24 + DECK_A) / 2, ZR_IN / 2]} c="#d5d7d8" rough={0.85} />
       {[0, 1].map(k => <Box key={k} s={[XC - XS, 24 + DECK_A, 7.7]} p={[(XC + XS) / 2, (-24 + DECK_A) / 2, k ? -BEAM + 3.85 : -3.85]} c="#d5d7d8" rough={0.85} />)}
       <Box s={[XFB + BOW_LEN + 80, 1.4, 0.05]} p={[(XFB + BOW_LEN - 80) / 2 - 20, WATER_Y + 0.5, 0.03]} c="#7a2a20" />

@@ -5,9 +5,10 @@ import { B4_X, BOAT_HP, BOAT_ST, BOW, DECK_A, DECK_B, mz, NAV, BRF, UP, BEAM, HA
 import { RACKS, RZ, wz, RAFTS } from './raft'
 import { LADX, lz } from './ladder'
 import { PLT, TOW } from './tow'
+import { EST, ativas } from './muster'
 
 export interface Foto { k: string; leg: string; src: string }
-export interface Equip { id: string; nome: string; deck: number; c: [number, number]; r: number; h: number; tag: number; hl: boolean; fotos: Foto[] }
+export interface Equip { id: string; nome: string; deck: number; c: [number, number]; r: number; h: number; tag: number; hl: boolean; fotos: Foto[]; on?: () => boolean }
 const T7 = 'Tour 3D do Laguna Star (Matterport), imagem extraída por Gilney em 07/12/2026'
 const PECAS: Foto = { k: 'balsaPecas', leg: 'Balsas no berço: cinta com o gato de escape, cabo vermelho preso ao navio e, embaixo, a alavanca com o pino trava.', src: T7 }
 const RAMPA: Foto = { k: 'balsaRampa', leg: 'Rampa do berço, do lado do mar: depois de empurrar a alavanca, ela desce da vertical para a horizontal (seta azul) e a balsa rola por ela até a água.', src: 'Foto de bordo enviada por Gilney em 06/12/2026, com a seta dele' }
@@ -33,6 +34,12 @@ export const EQUIP: Equip[] = [
   { id: 'u-foam-proa', nome: 'Caixa de botoeiras dos canhões do helideck (proa)', deck: HL, c: PROA.at(...PROA.box), r: 0.4, h: 1.7, tag: 1.95, hl: true, fotos: [] },
   ...PLATS.map((q, i): Equip => ({ id: `u-mon-${i}`, nome: `Manopla do canhão de ${['proa', 'boreste', 'bombordo'][i]}`, deck: HL, c: q.c, r: 0.7, h: 1.4, tag: 1.7, hl: true, fotos: [] })),
   ...ARMARIOS.map((c, i): Equip => ({ id: `u-arm-${i ? 'be' : 'bb'}`, nome: `Armário das palamentas de combate a incêndio (${i ? 'boreste' : 'bombordo'})`, deck: BRF, c, r: 0.95, h: 2.05, tag: 2.3, hl: true, fotos: [] })),
+  // ponto de encontro (Gilney, 10/12/2026): caixas de coletes, escaninhos dos cartoes T e coordenadores (estes, so com alarme soando)
+  ...EST.flatMap((E, e): Equip[] => [
+    { id: `pe-cx-${e}`, nome: `Caixa de coletes salva-vidas (${E.curto})`, deck: E.y, c: E.caixa, r: 1.1, h: 1.0, tag: 1.4, hl: true, fotos: [] },
+    { id: `pe-esc-${e}`, nome: `Escaninho dos cartões T (${E.curto})`, deck: E.y, c: [E.esc[0] + E.escN[0] * 0.15, E.esc[1] + E.escN[1] * 0.15], r: 0.8, h: 2.3, tag: 2.4, hl: true, fotos: [] },
+    { id: `pe-osc-${e}`, nome: `Coordenador do ponto de encontro (${E.curto})`, deck: E.y, c: E.osc, r: 0.45, h: 1.9, tag: 2.1, hl: true, fotos: [], on: () => ativas().includes(e) },
+  ]),
   { id: 't-plt', nome: 'Lança-retinida pneumático (projétil PL T 150)', deck: DECK_B, c: PLT.stand, r: 0.85, h: 0.9, tag: 1.35, hl: true, fotos: [
     { k: 'plt', leg: 'Lança-retinida: unidade de lançamento (ampola azul, válvula preta, corpo vermelho, punho superior com o gatilho atrás e o botão preto na ponta da frente), tubo de lançamento, dois projéteis de ponta de borracha e o estojo.', src: 'Imagem de referência enviada por Gilney em 08/12/2026' }] },
   { id: 't-bitt', nome: 'Cabeço e buzina do cabo de reboque', deck: DECK_B, c: TOW.bollard, r: 0.5, h: 1.4, tag: 1.75, hl: false, fotos: [

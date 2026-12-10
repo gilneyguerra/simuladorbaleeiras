@@ -75,7 +75,7 @@ export const UP = {
   house: [XC + 2.3, 5.5, CLZ - 12, CLZ + 12] as [number, number, number, number],
   lift: [-13.6, -10.8, CLZ - 2.2, CLZ + 2.2] as [number, number, number, number],    // casa de maquinas do elevador: agora sobre o conves da sala de briefing, a re (PROVISORIO)
   room: [-9.4, -3.4, CLZ - 5, CLZ + 5] as [number, number, number, number],           // sala de briefing: a re; a vante dela fica o ponto de encontro (Gilney, 09/12/2026)
-  muster: [-2.9, 3.5, CLZ - 9.9, CLZ + 9.9] as [number, number, number, number],     // ponto de encontro do conves da sala de briefing
+  muster: [-2.2, 3.4, CLZ - 8.2, CLZ + 8.2] as [number, number, number, number],     // ponto de encontro do conves da sala de briefing
   // escadas do NAV DECK para o conves da sala de briefing, uma por bordo: junto a face de re da casa do passadico, subindo no
   // sentido BB/BE, de dentro para fora; no topo ha um patamar e vira-se para vante (video e correcao de Gilney, 09/12/2026).
   // za, zb: distancia do pe e do topo ao eixo; zl: fim do patamar. PROVISORIO: comprimento e posicao do pe.
@@ -133,6 +133,20 @@ const obl = (o: V2, dir: V2, len: number, hw: number, h0: number, h1: number): S
 export const FWD = { xf: UP.heli.cx + UP.heli.r, x0: UP.heli.cx + UP.heli.r + 2.4, x1: UP.heli.cx + UP.heli.r + 3.6, hw: 0.6, zs: 3.6, zl: 6.6, zc: 4.1, top: 1.2 }
 /** Armarios vermelhos das palamentas de combate a incendio, ao lado das antenas redondas de vante: [x, z] bombordo e boreste. */
 export const ARMARIOS: [number, number][] = [[4.55, CLZ + 7.4], [4.55, CLZ - 7.4]]
+/** Ponto de encontro em frente a sala de briefing (contagem global do POB, usado no alarme de gas): dois blocos de 90 bolas,
+ *  com uma coluna em branco no eixo. Recolhido em 10/12/2026 para ficar livre das antenas redondas de vante (que tampavam as
+ *  bolas 10 e 180) e para deixar um corredor junto a antepara da sala, onde ficam os escaninhos dos cartoes T.
+ *  zi, zo: distancia ao eixo da borda de dentro e da de fora de cada bloco. PROVISORIO: todas as medidas. */
+export const MB = { x0: -2.2, x1: 3.4, zi: 0.55, zo: 8.2, cols: 9, rows: 10 }
+/** Ponto de encontro das baleeiras no Deck C, junto a antepara do casario (bombordo; boreste e o espelho). */
+export const MC = { x0: XC + 0.6, x1: XFB - 1.2, z0: -7.55, z1: -5.35, cols: 18, rows: 5 }
+/** Caixas laranja de coletes salva-vidas (Gilney, 10/12/2026): [x, z] do centro, conves e para que lado fica a frente
+ *  (n: de onde a pessoa chega). Ordem: sala de briefing BB, BE; baleeira 2 (BB), baleeira 1 (BE). PROVISORIO: posicoes
+ *  no conves da sala de briefing e a de boreste do Deck C (a de bombordo do Deck C ja existia). */
+export const COLETES: { c: [number, number]; y: number; n: [number, number] }[] = [
+  { c: [-0.5, CLZ + 10.7], y: 13.0, n: [0, -1] }, { c: [-0.5, CLZ - 10.7], y: 13.0, n: [0, 1] },
+  { c: [-8.6, -1.6], y: 0, n: [0, -1] }, { c: [-8.6, -BEAM + 1.6], y: 0, n: [0, 1] },
+]
 /** Canhoes de espuma do helideck: [x, z]. O de proa fica no patamar do terceiro caminho; os de re, nos patamares de acesso. */
 /** Patamar do canhao de proa no mesmo padrao dos de re (Gilney, 09/12/2026): [d, a] com d a distancia da face de vante do
  *  helideck e a ao longo dela (para bombordo, a partir do eixo). Chegando pela escada da passarela (em a = 3,6): escada curta
@@ -277,7 +291,7 @@ const BOTH: Block[] = [
 ]
 const BLOCKS: Block[] = [
   ...BOTH, ...BOTH.map(mblock),
-  [-9.5, -7.7, -2.1, -1.1, -0.5, 0.6],               // caixa de coletes
+  ...COLETES.map((q): Block => [q.c[0] - 0.9, q.c[0] + 0.9, q.c[1] - 0.5, q.c[1] + 0.5, q.y - 0.5, q.y + 0.6]),   // caixas de coletes
   [-17.0, XC, -5.0, -3.9, B - 0.5, B + 0.6],         // gaiola de tela (Deck B)
   [-6.45, -5.95, -4.55, -4.05, -0.5, 0.6],           // tomada do cabo de energia
   // bercos das balsas (quina e trecho largo) e pilha da escada quebra-peito, nos dois bordos

@@ -6,6 +6,7 @@ import { DECK_B, blocked, floorAt, nearestFloor, BEAM, XFB, BOW_LEN, bowHalf } f
 import { F as FM, monAim, stepFoam } from '../sim/heli'
 import { HL, MON, PLATS, PLAT_H } from '../sim/nav'
 import { stepFire } from '../sim/fire'
+import { AB, EST, alarmeLiga, alarmePara, stepMuster } from '../sim/muster'
 import { ceilAt } from '../sim/nav'
 import { J as JMP } from '../sim/jump'
 import { A, SEABED, ferro, stepAnchor } from '../sim/anchor'
@@ -50,7 +51,7 @@ export function Rig() {
   const tpD = useRef(4.2)
   const tetoY = useRef(99), tpC = useRef(4.2), holdPrev = useRef(-1)
   ;(window as unknown as { __tow?: unknown }).__tow = { n: TOW.n, plt: PLT.stand, tie: PLT.tie, valve: TOW.valve, lever: TOW.stand }
-  ;(window as unknown as { __sim?: unknown }).__sim = { floorAt, foam: FM, pos: pos.current, free: free.current, info: gl.info, raft: RB, anc: A, snd: sfx.estado,   // leitura para testes
+  ;(window as unknown as { __sim?: unknown }).__sim = { floorAt, ab: AB, est: EST, alLiga: alarmeLiga, alPara: alarmePara, abStep: (n: number) => { for (let i = 0; i < n; i++) stepMuster(0.1) }, foam: FM, pos: pos.current, free: free.current, info: gl.info, raft: RB, anc: A, snd: sfx.estado,   // leitura para testes
     // auxilio de teste: leva o executante a um ponto (piso mais proximo de y), olhando na direcao yaw
     tp: (x: number, y: number, z: number, yaw = Math.PI) => { const f = free.current; pos.current.set(x, nearestFloor(x, z, y) + EYE, z); f.on = true; f.step = R.step?.id ?? ''; f.yaw = yaw; f.pitch = -0.25; f.floor = pos.current.y - EYE } }
   useFrame((_, dtRaw) => {
@@ -66,6 +67,7 @@ export function Rig() {
     stepTow(dt)
     stepFoam(dt)
     stepFire(dt)
+    stepMuster(dt)
     stepLadder(dt)
     const st = R.step, cam = st?.cam, f = free.current, k = R.keys
     // ---- retomada depois de atualizar o navegador: o local e a direcao do olhar ficam guardados no navegador ----

@@ -88,4 +88,35 @@ export function clunk() { burst(240, 3, 0.25, 0.6); burst(2400, 8, 0.07, 0.3) }
 export function buzz() { burst(140, 6, 0.3, 0.35) }
 
 /** Leitura para testes: sons gravados carregados e volume atual de cada voz. */
-export const estado = () => ({ agua: nAgua, tiro: nTiro, prontos: Object.keys(buf), vozes: Object.fromEntries(Object.entries(voz).map(([k, v]) => [k, v.src ? Number(v.g.gain.value.toFixed(2)) : -1])) })
+// ---- alarmes de bordo (padroes descritos por Gilney em 10/12/2026). Som sintetizado: NAO e gravacao do alarme do navio. ----
+// Cada trecho: [duracao em s, ligado, frequencia opcional]. O ciclo se repete ate o alarme ser silenciado.
+// PROVISORIO: duracao dos toques e das pausas, timbre; o padrao de INCENDIO (Gilney: "continuo ou intermitente proprio")
+// e o de GAS (nao informado) foram arbitrados.
+type Seg = [number, 0 | 1, number?]
+const rep = (n: number, a: Seg[]): Seg[] => Array.from({ length: n }, () => a).flat()
+const PAD: Record<string, Seg[]> = {
+  geral: [...rep(7, [[0.9, 1], [0.7, 0]]), [6, 1], [3.5, 0]],            // sete toques curtos e um longo
+  abandono: [[8, 1]],                                                   // longo e continuo
+  incendio: [[0.35, 1], [0.35, 0]],                                     // intermitente rapido (arbitrado)
+  hom: [...rep(3, [[4, 1], [1.4, 0]]), [4, 0]],                         // tres toques longos, repetidos
+  gas: [[0.55, 1, 640], [0.55, 1, 470]],                                // dois tons alternados (arbitrado)
+}
+let alO: OscillatorNode[] = [], alG: GainNode | null = null, alT = 0, alId = ''
+/** Liga o alarme `id` (ou silencia, com null). */
+export function alarme(id: string | null) {
+  if (alT) { clearTimeout(alT); alT = 0 }
+  alId = id ?? ''
+  if (id) wake()
+  if (!ctx) return
+  if (alG) { alG.gain.cancelScheduledValues(ctx.currentTime); alG.gain.setTargetAtTime(0, ctx.currentTime, 0.03); alO.forEach(o => o.frequency.cancelScheduledValues(ctx!.currentTime)) }
+  if (!id) return
+  if (!alG) { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1500; alG = ctx.createGain(); alG.gain.value = 0; lp.connect(alG).connect(ctx.destination)
+    alO = (['sawtooth', 'square'] as const).map(t => { const o = ctx!.createOscillator(); o.type = t; o.frequency.value = 420; o.connect(lp); o.start(); return o }) }
+  const seq = PAD[id]
+  const ciclo = () => { if (!ctx || !alG || alId !== id) return
+    let t = ctx.currentTime + 0.06
+    for (const [d, on, f] of seq) { alG.gain.setTargetAtTime(on ? 0.11 : 0, t, 0.02); alO.forEach((o, k) => o.frequency.setValueAtTime((f ?? 420) * (k ? 1.012 : 1), t)); t += d }
+    alT = window.setTimeout(ciclo, (t - ctx.currentTime - 0.06) * 1000) }
+  ciclo()
+}
+export const estado = () => ({ alarme: alId, agua: nAgua, tiro: nTiro, prontos: Object.keys(buf), vozes: Object.fromEntries(Object.entries(voz).map(([k, v]) => [k, v.src ? Number(v.g.gain.value.toFixed(2)) : -1])) })

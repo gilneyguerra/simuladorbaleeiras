@@ -10,6 +10,8 @@ import { M, R } from '../sim/state'
 import { operarioMonta, operarioPose } from './operario'
 import { gearMonta } from './gear'
 import { G as FG, PECAS } from '../sim/fire'
+import { AB } from '../sim/muster'
+import { coleteMonta } from './colete'
 const IDS = PECAS.map(p => p.id)
 
 // Executante visto de fora, na visao em terceira pessoa (pedido de Gilney, 08/12/2026): o mesmo operador dos
@@ -24,20 +26,22 @@ function alcanca(B, alvo, k) {
   B.omb.quaternion.slerp(q, k); B.cot.rotation.x += (-phi - B.cot.rotation.x) * k
 }
 export function Avatar() {
-  const { o, plt, gear } = useMemo(() => {
+  const { o, plt, gear, col } = useMemo(() => {
     const o = new THREE.Group(); operarioMonta(o, false); const gear = gearMonta(o)
     // lanca-retinida nas maos (so volumes): ampola azul, corpo e tubo vermelhos, projetil branco
     const plt = new THREE.Group(), cyl = (r, h, c, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12), new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 })); m.rotation.x = Math.PI / 2; m.position.z = z; plt.add(m); return m }
     cyl(0.05, 0.4, '#1e6fd8', -0.13); cyl(0.048, 0.2, '#d0402a', 0.17); cyl(0.025, 0.5, '#c8321e', 0.52); plt.userData.pj = cyl(0.03, 0.2, '#f6f6f2', 0.86)
     const bar = cyl(0.014, 0.47, '#d0402a', 0.165); bar.position.y = 0.1
     plt.position.set(0.02, 0.33, 0.3); plt.visible = false; o.userData.J.P.add(plt)
-    return { o, plt, gear }
+    const col = coleteMonta(); col.g.scale.set(1.06, 1, 1.12); col.g.visible = false; o.userData.J.P.add(col.g)
+    return { o, plt, gear, col }
   }, [])
   useFrame(() => {
     const k = M.tpK
     o.visible = k > 0.03 && !A.view && !TW.view && !LD.view && LD.desc < 0 && !RB.ext && R.step?.cam.frame !== 'boat'
     if (!o.visible) return
     gear(IDS, FG.k, FG.visor)
+    col.g.visible = AB.colete >= 2; col.estado(AB.colete)
     o.position.set(M.px, M.py + M.lift, -M.pz)                                  // a cena e espelhada em z; o boneco fica fora do espelho
     operarioPose(o, 0)
     const J = o.userData.J, yaw = Math.atan2(Math.cos(M.yaw), -Math.sin(M.yaw)); o.rotation.y = yaw; J.yaw = yaw      // olha para onde o executante olha

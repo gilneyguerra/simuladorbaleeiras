@@ -4,6 +4,7 @@ import { TARGETS } from './anchor'
 import { PLT, TOW } from './tow'
 import { EQUIP } from './equip'
 import { CAIXAS } from './heli'
+import { EST } from './muster'
 
 // Lista "Equipamentos" do menu (Gilney, 09/12/2026): todos os equipamentos com interacao. Ao escolher um, o executante
 // pula para junto dele, de frente para o equipamento, ja no modo livre, pronto para comecar a interacao.
@@ -25,6 +26,9 @@ export const SALTOS: Salto[] = [
   ...ARMARIOS.map((c, i): Salto => ({ grupo: 'Helideck', nome: `Armário das palamentas de combate a incêndio · ${i ? 'boreste' : 'bombordo'}`, deck: BRF, c, em: [c[0] - 1.5, c[1]] })),
   ...PLATS.map((q, i): Salto => ({ grupo: 'Helideck', nome: `Manopla do canhão de ${['proa', 'BE', 'BB'][i]} (no estrado)`, deck: HL + PLAT_H, c: MON[i], em: q.c })),
   ...CAIXAS.map((c, i): Salto => ({ grupo: 'Helideck', nome: `Caixa de botoeiras dos canhões · patamar de ${['boreste', 'bombordo', 'proa'][i]}`, deck: HL, c, d: 1.15 })),
+  ...EST.flatMap((E): Salto[] => [
+    { grupo: 'Ponto de encontro (alarmes)', nome: `Caixa de coletes salva-vidas · ${E.curto}`, deck: E.y, c: E.caixa, em: [E.caixa[0] + E.caixaN[0] * 1.3, E.caixa[1] + E.caixaN[1] * 1.3] },
+    { grupo: 'Ponto de encontro (alarmes)', nome: `Escaninho dos cartões T · ${E.curto}`, deck: E.y, c: E.esc, em: [E.esc[0] + E.escN[0] * 1.0, E.esc[1] + E.escN[1] * 1.0] }]),
 ]
 /** Onde parar e para onde olhar: [x, y, z, yaw]. */
 export function destino(s: Salto): [number, number, number, number] {

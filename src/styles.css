@@ -178,3 +178,10 @@ td em { display: inline-block; margin-left: 6px; font-style: normal; font-size: 
 .eqlist h4 { margin: 8px 4px 3px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #8fb3c9; font-weight: 700; }
 .eqlist button { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 6px; padding: 5px 8px; font-size: 12.5px; color: #e6eef3; cursor: pointer; }
 .eqlist button:hover { background: #1f4a66; }
+
+/* quadro de alarmes */
+.tools .mini.alarme { background: #a3231c; border-color: #e0584f; color: #fff; animation: pisca 1s steps(2) infinite; }
+@keyframes pisca { 50% { background: #6d1712; } }
+.eqlist button small { display: block; color: #8fb3c9; font-size: 11px; }
+.eqlist button.soando { background: #6d1712; }
+.eqlist .nota { margin: 8px 6px 4px; font-size: 11px; color: #8fb3c9; line-height: 1.35; }
