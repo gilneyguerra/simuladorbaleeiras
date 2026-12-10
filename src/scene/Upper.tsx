@@ -533,7 +533,10 @@ export function Upper() {
       <Box s={[0.5, 9, 0.5]} p={[-10.2, BRF + 4.5, CL]} c="#5a6268" /><Box s={[0.2, 0.2, 5]} p={[-10.2, BRF + 7.5, CL]} c="#5a6268" />
       <Radome p={[-6.6, BRF, CL - 8.5]} r={1.6} /><Radome p={[-6.6, BRF, CL + 8.5]} r={1.6} /><Radome p={[3.5, BRF, CL - 9.5]} r={1.0} /><Radome p={[3.5, BRF, CL + 9.5]} r={1.0} />
       {/* ponto de encontro a vante da sala de briefing: colunas em laranja e posicoes 1 a 90 */}
-      <Muster x0={UP.muster[0]} x1={UP.muster[1]} z0={UP.muster[2]} z1={UP.muster[3]} y={BRF} cols={9} rows={10} alongZ />
+      {/* contagem GLOBAL do POB (Gilney, 10/12/2026): 180 posicoes, 90 do lado de bombordo (1 a 90) e 90 do lado de boreste
+          (91 a 180), separados por uma coluna em branco de 1,1 m no eixo, entre as listras laranjas dos dois blocos. Numeracao por bordo: PROVISORIA */}
+      <Muster x0={UP.muster[0]} x1={UP.muster[1]} z0={CL + 0.55} z1={UP.muster[3]} y={BRF} cols={9} rows={10} alongZ />
+      <Muster x0={UP.muster[0]} x1={UP.muster[1]} z0={UP.muster[2]} z1={CL - 0.55} y={BRF} cols={9} rows={10} alongZ start={91} />
       {/* ---- escadas de vante: do conves da sala de briefing para o helideck ---- */}
       <HeliAccess s={1} /><HeliAccess s={-1} />
       {/* ---- helideck: octogono verde, circulo e H, rede de protecao, trelica de apoio e canhoes de espuma ---- */}
