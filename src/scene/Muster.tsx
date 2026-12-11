@@ -1,3 +1,4 @@
+import { BL } from '../sim/baleeiras'
 import { useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -122,7 +123,7 @@ export function MusterCrew() {
   // com o colete salva-vidas. Sao ate 180: um molde de cada e posado para cada tripulante e as suas malhas sao desenhadas por
   // instancias (uma chamada de desenho por malha do molde, e nao por pessoa).
   const P = useMemo(() => [false, true].map(fem => {
-    const o = new THREE.Group(); operarioMonta(o, fem); operarioCompacta(o)
+    const o = new THREE.Group(); operarioMonta(o, fem, true); operarioCompacta(o)      // grade leve: sao ate 180
     const c = coleteMonta(); [...c.g.children].filter(k => !k.visible).forEach(k => c.g.remove(k))
     const col = new THREE.Group(); (operarioJunta(c.g) as [THREE.BufferGeometry, THREE.Material][]).forEach(([g, m]) => col.add(new THREE.Mesh(g, m))); col.userData.col = true; o.userData.J.P.add(col)
     const ms: { k: THREE.Mesh; col: boolean; inst: THREE.InstancedMesh }[] = []
@@ -139,7 +140,9 @@ export function MusterCrew() {
     const t = coleteTrabMonta(); t.estado(2); t.g.position.set(0, -0.62, -0.62); t.g.rotation.set(-1.05, 0, 0); g.add(t.g)
     const mv = new THREE.Group(), mm = new THREE.MeshStandardMaterial({ color: '#3e444a', roughness: 0.5 }), cl = (r: number, h: number) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 8), mm)
     const h1 = cl(0.018, 0.3), h2 = cl(0.022, 0.18); h2.rotation.x = Math.PI / 2; h2.position.set(0, 0.15, -0.08); mv.add(h1, h2); mv.position.set(0.2, -0.24, -0.45); mv.rotation.set(0.3, 0, -0.5); g.add(mv)
-    return { g, col: c.g, trab: t.g, manivela: mv, card, nome: '' } }, [])
+    // pino de seguranca do turco na mao (baleeiras)
+    const pino = new THREE.Group(), pm = new THREE.MeshStandardMaterial({ color: '#f2c20a', roughness: 0.5 }), p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.5, 10), pm), p2 = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.012, 6, 14), pm); p2.position.y = 0.29; pino.add(p1, p2); pino.position.set(0.2, -0.26, -0.45); pino.rotation.set(0.25, 0, -0.35); pino.visible = false; g.add(pino)
+    return { g, col: c.g, trab: t.g, manivela: mv, pino, card, nome: '' } }, [])
   useFrame(() => {
     const on = AB.al >= 0, ats = ativas()
     P.forEach(t => t.ms.forEach(q => { q.inst.visible = on })); if (!on || AB.t < 0.2) { fixo.current = []; vaga.current = []; usados.current = [0, 0]; P.forEach(t => t.ms.forEach(q => { q.inst.count = 0 })) }
@@ -150,7 +153,7 @@ export function MusterCrew() {
       AB.hoverOsc = t(PICK.mouse ?? [0, 0]); if (PICK.req && t(PICK.req)) { PICK.req = null; cliqueOsc() } }
     // o que o executante leva nas maos (so na primeira pessoa)
     mao.g.position.copy(camera.position); mao.g.quaternion.copy(camera.quaternion); mao.g.visible = M.tpK < 0.5
-    mao.manivela.visible = RS.mao; mao.trab.visible = RS.ct === 1; mao.col.visible = AB.colete === 1; mao.card.visible = AB.cartao === 1
+    mao.manivela.visible = RS.mao || BL.mao === 'manivela'; mao.pino.visible = BL.mao === 'pinF' || BL.mao === 'pinA'; mao.trab.visible = RS.ct === 1; mao.col.visible = AB.colete === 1 || BL.colete === 2; mao.card.visible = AB.cartao === 1
     if (AB.cartao === 1 && mao.nome !== AB.nome) { mao.nome = AB.nome; const mm = mao.card.material as THREE.MeshBasicMaterial; mm.map?.dispose(); mm.map = cartaoTex(AB.nome, AB.fun); mm.needsUpdate = true }
     if (!on) return
     // tripulantes simulados: quem ja esta parado na bola nao e recalculado

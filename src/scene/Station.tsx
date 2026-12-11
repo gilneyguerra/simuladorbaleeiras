@@ -1,21 +1,23 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { BOAT, BP, DAVIT, WATER_Y } from '../sim/dims'
+import { BOAT, BP, DAVIT, PLAT_Y, VIP, W80, WATER_Y } from '../sim/dims'
 import { onda } from '../sim/mar'
-import { S, M, pose } from '../sim/state'
+import { S, M, R, pose, quatroBarras, FALL0 } from '../sim/state'
+import { ARM, BL, EB, PUNHO, poseEst, type Est } from '../sim/baleeiras'
 import { Box, Cyl, Rope, RailSeg, Static } from './util'
 import { MusterFix } from './Muster'
 import { ShipAft } from './Ship'
 import { Upper } from './Upper'
 import { Lifeboat } from './Lifeboat'
+import { modelo } from './modelos'
 import { Route } from './Route'
 import { B4_X, BEAM, BOW_LEN, DECK_A, DECK_B, PASS, RISE, XC, XFB, XS, ZR_IN } from '../sim/nav'
 import { Bow } from './Bow'
 import { Ladder, RaftRack } from './Route'
 
 const WHITE = '#e7e2d4', YEL = '#f2c20a', DECK = '#b8b1a2'
-const TX = DAVIT.towerX, FZ = DAVIT.foundationZ
+const TX = DAVIT.towerX
 
 function Sea() {
   const ref = useRef<THREE.Mesh>(null!)
@@ -51,101 +53,141 @@ function Rail({ x0, x1 }: { x0: number; x1: number }) {
   return <RailSeg a={[x0, -0.2]} b={[x1, -0.2]} y={0} />
 }
 
-function Tower({ sx, fixed }: { sx: number; fixed?: boolean }) {
-  const arm = useRef<THREE.Group>(null!)
-  const pin = useRef<THREE.Group>(null!)
-  const lash = useRef<THREE.Group>(null!)
+/** Turco VIP1000 (modelo CAD src/modelos/turco-vip1000.glb, tools/cad/turco_vip1000.py): torre, braco principal, braco
+ *  superior e tirantes movidos pelo mecanismo de 4 barras (quatroBarras), pino de seguranca e peia. A torre de vante e a do
+ *  modelo; a de re e o espelho dela (a face do pe da torre e das polias da para o meio da estacao).
+ *  Os nos do GLB usam os eixos do CAD (X = x, Y = -z, Z = y), em mm: rotacao em x e a mesma do simulador. */
+function Tower({ sx, q }: { sx: number; q: Est }) {
+  const t = useMemo(() => {
+    const m = modelo('turco'), g = new THREE.Group()
+    g.add(m.raiz); g.position.set(sx * TX, 0, DAVIT.pivotZ); g.scale.set(sx, 1, 1)
+    const up = m.no('BRACO_SUPERIOR'), pin = m.no('PINO_SEGURANCA')
+    const bat = m.no('BATENTE'); if (sx < 0) bat.position.y += 220      // na popa o costado e mais largo: a sapata encosta 0,22 m mais para dentro
+    const tri = m.no('TRIANGULO_DA_PEIA')
+    return { g, main: m.no('BRACO_PRINCIPAL'), up, up0: up.position.clone(), stay: m.no('TIRANTE'), pin, pin0: pin.position.clone(), lash: m.no('PEIA'), tri, triZ: tri.position.z }
+  }, [sx])
   useFrame(() => {
-    // estacao fixa (baleeira n. 4): sempre estivada, com peias e sem a trava de manutencao
-    arm.current.rotation.x = fixed ? (DAVIT.angStowed * Math.PI) / 180 : pose().ang
-    // pino de seguranca: guardado no suporte soldado no turco, logo abaixo do furo onde e instalado (Gilney, 08/12/2026)
-    const k = fixed ? 0 : S.pin
-    pin.current.position.y = 1.45 - (1 - k) * 0.34
-    pin.current.position.z = -4.12 - (1 - k) * 0.06
-    const l = fixed ? 1 : sx > 0 ? S.lashF : S.lashA
-    lash.current.rotation.x = (1 - l) * -1.75
+    const fb = poseEst(q).fb
+    t.main.rotation.x = fb.rotMain
+    t.up.position.set(t.up0.x, -fb.C[0] * 1000, fb.C[1] * 1000)
+    t.up.rotation.x = fb.rotUpper
+    t.stay.rotation.x = fb.rotStay
+    // pino de seguranca (fotos de bordo): na vertical, pelos 3 olhais da lateral da torre; fora, fica pendurado no suporte
+    // da mesma chapa, 0,6 m abaixo e 0,21 m para dentro
+    const k = sx > 0 ? q.kPinF : q.kPinA      // 1 = nos 3 olhais; 0 = guardado no suporte; na mao do executante, some da torre
+    t.pin.visible = BL.mao !== (sx > 0 ? 'pinF' : 'pinA') || EB[BL.est] !== q
+    t.pin.position.y = t.pin0.y + (1 - k) * 210
+    t.pin.position.z = t.pin0.z - (1 - k) * 601
+    // peia (trapa lateral): corrente do olhal da torre ao gato de escape no verdugo; solta, cai pendurada na torre
+    const l = sx > 0 ? q.kLF : q.kLA
+    t.lash.rotation.y = -(1 - l) * 1.38
+    t.tri.visible = l > 0.5
+    // o triangulo amarelo desce com a puxada, no passo de soltar a trapa deste lado (eixo Z do CAD = para cima, em mm)
+    t.tri.position.z = t.triZ - (sx > 0 ? q.triF : q.triA) * 1000
   })
-  const keelY = DAVIT.pivotY + DAVIT.armLen * Math.cos((DAVIT.angStowed * Math.PI) / 180) - DAVIT.fall0 - BOAT.hookY
+  return <primitive object={t.g} />
+}
+const FB_EST = quatroBarras((VIP.angStowed * Math.PI) / 180)
+/** Gato da baleeira estivada e ponto de saida do cabo na polia de cabeca (referencial do simulador). */
+const KEEL_EST = DAVIT.hookStowedY - BOAT.hookY, Z_EST = DAVIT.pivotZ + FB_EST.H[0] + VIP.rSheave
+
+/** Punho do cabo de acionamento externo: no corrimao do guarda-corpo da borda (posicao ao longo do convés estimada pelo video). */
+export const PUNHO_CONVES: [number, number, number] = PUNHO      // 1 m a vante da torre de vante (item 6 do NB5694), no corrimao (video)
+const ROLD_BORDA: [number, number, number] = [6.2, 0, -0.34], ROLD_GUINCHO: [number, number, number] = [W80.x + W80.lever[0] - 0.2, 0, W80.z + W80.lever[2] + 0.021]
+function CaboExterno({ q }: { q: Est }) {
+  const pu = useMemo(() => modelo('punho').raiz, [])
+  const r1 = useMemo(() => { const m = modelo('roldana').raiz; m.position.set(...ROLD_BORDA); return m }, [])
+  const r2 = useMemo(() => { const m = modelo('roldana').raiz; m.position.set(...ROLD_GUINCHO); return m }, [])
+  // Gilney, 11/12/2026: a puxada e igual a do bote de resgate: o triangulo sobe (o cabo desce do triangulo a roldana do piso,
+  // entra no tubo e vai ate o contrapeso). PROVISORIO: o curso (16 cm na leve, 32 cm na forte).
+  const k = () => q.pullK
+  useFrame(() => { pu.position.set(PUNHO_CONVES[0], PUNHO_CONVES[1] + k() * 0.16, PUNHO_CONVES[2] - k() * 0.04) })
+  const zt = ROLD_BORDA[2], x0 = ROLD_BORDA[0] - 0.12, x1 = ROLD_GUINCHO[0], z1 = ROLD_GUINCHO[2] + 0.12
   return (
-    <group position={[sx * TX, 0, 0]}>
-      {/* fundacao e torre (formas aproximadas; fundacao a 3,217 m do costado, FD p. 24) */}
-      <Box s={[1.0, 0.3, 1.5]} p={[0, 0.15, FZ - 0.25]} c="#6f6a60" />
-      <Box s={[0.1, 3.7, 0.95]} p={[-0.27, 2.1, FZ - 0.4]} r={[0.06, 0, 0]} c={WHITE} />
-      <Box s={[0.1, 3.7, 0.95]} p={[0.27, 2.1, FZ - 0.4]} r={[0.06, 0, 0]} c={WHITE} />
-      <Box s={[0.5, 3.5, 0.08]} p={[0, 2.05, FZ - 0.88]} r={[0.06, 0, 0]} c={WHITE} />
-      <Box s={[0.2, 0.26, 0.02]} p={[0, 2.25, FZ - 0.95]} r={[0.06, 0, 0]} c="#8d8f8c" metal={0.4} />
-      <Box s={[0.3, 0.9, 0.02]} p={[0, 1.2, FZ - 0.9]} r={[0.06, 0, 0]} c="#bdb8aa" />
-      {/* apoio do barco e berco */}
-      <Box s={[0.22, 0.22, 0.75]} p={[0, keelY + 1.3, FZ + 0.35]} c={WHITE} />
-      <Box s={[0.5, 0.42, 0.08]} p={[0, keelY + 1.3, FZ + 0.74]} c={WHITE} />
-      {/* fim de curso do braco (FD p. 305) */}
-      <Box s={[0.14, 0.2, 0.12]} p={[sx * 0.36, 2.55, FZ + 0.02]} c="#3e444a" />
-      <Box s={[0.05, 0.05, 0.2]} p={[sx * 0.36, 2.62, FZ + 0.16]} c="#f0a020" />
-      {/* suporte e trava de seguranca do turco */}
-      <Box s={[0.16, 0.12, 0.08]} p={[0, 1.45, FZ - 0.93]} c={YEL} />
-      <Box s={[0.2, 0.05, 0.1]} p={[0, 1.06, FZ - 0.95]} c={WHITE} />
-      <Box s={[0.03, 0.12, 0.1]} p={[-0.09, 1.11, FZ - 0.95]} c={WHITE} /><Box s={[0.03, 0.12, 0.1]} p={[0.09, 1.11, FZ - 0.95]} c={WHITE} />
-      <group ref={pin} position={[0, 1.45, -4.12]}>
-        <Cyl r={0.022} h={0.5} p={[0, 0, 0.18]} rot={[Math.PI / 2, 0, 0]} c="#c9ccd0" />
-        <mesh position={[0, 0, -0.1]} rotation={[0, Math.PI / 2, 0]}><torusGeometry args={[0.085, 0.022, 8, 16]} /><meshStandardMaterial color={YEL} /></mesh>
-      </group>
-      {/* peia: corrente, esticador e gato (FD p. 28). Rebate para a torre quando solta */}
-      <group ref={lash} position={[sx * -0.02, keelY + 1.62, FZ + 0.3]}>
-        <Cyl r={0.022} h={0.62} p={[0, 0, 0.31]} rot={[Math.PI / 2, 0, 0]} c="#3b3d3f" seg={8} />
-        <Cyl r={0.032} h={0.2} p={[0, 0, 0.3]} rot={[Math.PI / 2, 0, 0]} c="#8b8f93" seg={8} />
-        <Box s={[0.05, 0.1, 0.12]} p={[0, 0, 0.64]} c={YEL} />
-      </group>
-      {/* braco pivotante com polias na cabeca */}
-      <group ref={arm} position={[0, DAVIT.pivotY, FZ]}>
-        <Box s={[0.3, DAVIT.armLen, 0.4]} p={[0, DAVIT.armLen / 2, 0]} c={WHITE} />
-        <Box s={[0.34, 0.5, 0.5]} p={[0, 0.2, 0]} c="#cfcabb" />
-        <Box s={[0.44, 0.5, 0.62]} p={[0, DAVIT.armLen - 0.1, 0]} c={WHITE} />
-        <Cyl r={0.2} h={0.1} p={[0.12, DAVIT.armLen - 0.1, 0.05]} rot={[0, 0, Math.PI / 2]} c="#3e444a" />
-        <Cyl r={0.011} h={DAVIT.armLen - 0.4} p={[0.19, DAVIT.armLen / 2, 0.12]} c="#2a2d30" seg={6} />
-      </group>
+    <group>
+      <primitive object={pu} /><primitive object={r1} /><primitive object={r2} />
+      <Rope r={0.003} color="#8f969c" a={v => v.set(PUNHO_CONVES[0], PUNHO_CONVES[1] - 0.2 + k() * 0.16, PUNHO_CONVES[2] - k() * 0.04)} b={v => v.set(ROLD_BORDA[0], 0.052, ROLD_BORDA[2])} />
+      {/* tubo do conves, sobre calcos: ao longo da borda e depois para dentro, ate o guincho */}
+      <Cyl r={0.017} h={Math.abs(x1 - x0)} p={[(x0 + x1) / 2, 0.05, zt]} rot={[0, 0, Math.PI / 2]} c="#d9d9d4" seg={8} />
+      <Cyl r={0.017} h={Math.abs(z1 - zt)} p={[x1, 0.05, (z1 + zt) / 2]} rot={[Math.PI / 2, 0, 0]} c="#d9d9d4" seg={8} />
+      {[0.1, 0.4, 0.7, 0.95].map(k => <Box key={k} s={[0.06, 0.035, 0.06]} p={[x0 + (x1 - x0) * k, 0.0175, zt]} c="#c9c7bd" />)}
+      <Rope r={0.003} color="#8f969c" a={v => v.set(ROLD_GUINCHO[0], 0.052, ROLD_GUINCHO[2])} b={v => v.set(W80.x + W80.lever[0] - 0.2, W80.lever[1] - 0.06 + k() * 0.07, W80.z + W80.lever[2] + 0.021)} />
     </group>
   )
 }
 
-function Winch({ fixed }: { fixed?: boolean }) {
-  const lever = useRef<THREE.Group>(null!)
-  const pump = useRef<THREE.Group>(null!)
-  const drum = useRef<THREE.Mesh>(null!)
-  useFrame(() => {
-    if (fixed) { lever.current.rotation.x = -0.15; return }
-    lever.current.rotation.x = -0.15 - M.pullK * 0.55
-    pump.current.rotation.x = M.gesture === 'pump' ? 0.5 * Math.sin((M.time - M.gestureT0) * 7) : 0
-    drum.current.rotation.x = M.drop * 4.3
+/** Armario da botoeira de icamento (modelo CAD pelo video de bordo): na antepara, com a porta que abre quando o executante chega
+ *  perto ou no passo do teste eletrico. Dentro, a botoeira (parada de emergencia e botao verde SUBIR) e o cabo enrolado. */
+// Gilney, 11/12/2026: ha um armario com botoeira para CADA baleeira, todos na antepara, cada um junto da sua baleeira.
+// PROVISORIO: a distancia ao longo da antepara (2 m a re do meio de cada estacao).
+export const ARMARIO: [number, number, number] = ARM
+function Armario({ q }: { q: Est }) {
+  const a = useMemo(() => { const m = modelo('armario'); m.raiz.position.set(...ARMARIO); return { raiz: m.raiz, porta: m.no('PORTA'), k: 0 } }, [])
+  useFrame((_, dt) => {
+    const perto = (EB[BL.est] === q && BL.near === 'botoeira') || (q === EB[0] && (R.step?.id === 'm1-eletrico' || R.step?.id === 'm1-recolhe' || R.step?.id === 'm1-sobe'))
+    a.k += ((perto ? 1 : 0) - a.k) * Math.min(1, dt * 4)
+    a.porta.rotation.z = -a.k * 1.9      // dobradicas na borda esquerda; abre para fora
   })
+  return <primitive object={a.raiz} />
+}
+
+/** Moitao flutuante (N73769) no gato da baleeira: o cabo de queda (soquete de cunha) sai do topo, a 0,62 m do gato. */
+const BLOCK_TOP = 0.62
+function Block({ s, q }: { s: number; q?: Est }) {
+  const raiz = useMemo(() => modelo('moitao').raiz, [])
+  useFrame(() => {
+    if (q) { const e = poseEst(q), lig = s > 0 ? q.hF : q.hA      // gato aberto: o moitao fica pendurado na cabeca do turco, perto da agua
+      if (lig && !q.livre) raiz.position.set(s * TX, e.keelY + BOAT.hookY, e.z); else raiz.position.set(s * TX, WATER_Y + 1.6 - BLOCK_TOP, e.headZ); return }
+    raiz.visible = R.step?.kind !== 'free'
+    const p = pose()
+    if (S.hooks > 0.5) raiz.position.set(s * TX + p.x, p.keelY + BOAT.hookY, p.z)
+    else raiz.position.set(s * TX, WATER_Y + 1.6 - BLOCK_TOP, p.headZ)
+  })
+  return <primitive object={raiz} />
+}
+
+/** Guincho W 80 LLD (modelo CAD src/modelos/guincho-w80.glb), junto a torre de vante, com o eixo dos tambores atravessado
+ *  e o bloco do freio para o costado (NB5694). Movem-se o tambor, o braco do freio (com contrapeso) e a bomba manual. */
+function Winch({ q }: { q: Est }) {
+  const w = useMemo(() => {
+    const m = modelo('guincho'); m.raiz.position.set(W80.x, 0, W80.z)
+    const man = ['ESTRUTURAmanivela_haste', 'ESTRUTURAmanivela_braco', 'ESTRUTURAmanivela_punho'].map(n => m.no(n))
+    // manivela encaixada no adaptador amarelo do motor: soquete na ponta do eixo, braco e punho voltado para quem opera
+    const enc = new THREE.Group(), red = new THREE.MeshStandardMaterial({ color: '#c8102e', roughness: 0.5 }), pr = new THREE.MeshStandardMaterial({ color: '#15171a', roughness: 0.8 })
+    const cil = (r: number, h: number, mat: THREE.Material, x: number, y: number, z: number, rx: number) => { const k = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12), mat); k.position.set(x, y, z); k.rotation.x = rx; enc.add(k) }
+    cil(0.03, 0.12, red, 0, 0, 0.02, Math.PI / 2); cil(0.018, 0.3, red, 0, 0.14, -0.03, 0); cil(0.024, 0.13, pr, 0, 0.28, -0.1, Math.PI / 2)
+    enc.position.set(W80.x + 0.04, 1.02, W80.z - 0.42); enc.visible = false
+    return { raiz: m.raiz, lever: m.no('ALAVANCA_DO_FREIO'), pump: m.no('ALAVANCA_DA_BOMBA'), drum: m.no('TAMBOR'), man, enc }
+  }, [])
+  useFrame(() => {
+    w.man.forEach(o => { o.visible = q.crank === 0 })      // a manivela some do suporte quando esta na mao ou encaixada
+    w.enc.visible = q.crank === 2
+    w.enc.rotation.z = -q.crankA      // sentido horario para quem opera, de frente para a ponta do eixo (a cena e espelhada em z)
+    w.lever.rotation.y = q.pullK * 0.35      // puxar o cabo levanta o contrapeso e solta o freio (FD p. 330, 336)
+    w.pump.rotation.x = q.bombA
+    w.drum.rotation.y = -q.drop * 4.3
+  })
+  return <><primitive object={w.raiz} /><primitive object={w.enc} /></>
+}
+
+/** Cabos de queda pelo conves (NB5694): o de vante sai do tambor de fora e vai a casa de polias junto a torre de vante; o de
+ *  re sai do tambor de dentro, corre pelo conves, passa pela polia ajustavel e pela casa de polias junto a torre de re.
+ *  Das casas de polias o cabo entra na polia do pe de cada torre e sobe por dentro dela (parte do modelo da torre). */
+const DY0 = W80.axisY - 0.26, ZF = W80.z + 0.055, ZA = W80.z - 0.6, ZPE = DAVIT.pivotZ - 0.73
+const POLIAS_X = { vante: TX - 0.57, re: -TX + 0.49, ajust: -TX + 1.25 }
+function DeckRig() {
+  const pv = useMemo(() => { const m = modelo('polias').raiz; m.position.set(POLIAS_X.vante, 0, ZF); return m }, [])
+  const pr = useMemo(() => { const m = modelo('polias').raiz; m.position.set(POLIAS_X.re, 0, ZA); return m }, [])
+  const pa = useMemo(() => { const m = modelo('poliaAj').raiz; m.position.set(POLIAS_X.ajust, 0, ZA + 0.06); m.rotation.y = Math.PI; return m }, [])
+  const fio = (a: [number, number, number], b: [number, number, number], k: string) => <Rope key={k} r={0.0095} a={v => v.set(...a)} b={v => v.set(...b)} />
   return (
-    <group position={[-3.3, 0, -2.7]}>
-      <Box s={[2.3, 0.22, 0.95]} p={[0, 0.11, 0]} c="#77726a" />
-      <mesh ref={drum} position={[-0.25, 0.72, 0]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.24, 0.24, 1.1, 20]} /><meshStandardMaterial color="#5d6368" metalness={0.5} roughness={0.5} />
-      </mesh>
-      <mesh position={[-0.25, 0.72, 0]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.44, 0.44, 1.14, 24, 1, true, -Math.PI / 2, Math.PI * 1.15]} />
-        <meshStandardMaterial color="#e05a1a" roughness={0.7} side={THREE.DoubleSide} />
-      </mesh>
-      {[-0.84, 0.34].map(x => <Cyl key={x} r={0.46} h={0.06} p={[x, 0.72, 0]} rot={[0, 0, Math.PI / 2]} c={WHITE} seg={24} />)}
-      <Box s={[0.5, 1.0, 0.75]} p={[0.62, 0.72, 0]} c={WHITE} />
-      <Cyl r={0.2} h={0.55} p={[1.15, 0.8, 0]} rot={[0, 0, Math.PI / 2]} c={WHITE} />
-      <Cyl r={0.05} h={0.12} p={[1.48, 0.8, 0]} rot={[0, 0, Math.PI / 2]} c="#8b8f93" />
-      {/* alavanca do freio com contrapeso (FD p. 330, 336) */}
-      <group ref={lever} position={[0.62, 1.28, 0.1]}>
-        <Box s={[0.05, 0.05, 0.85]} p={[0, 0, -0.42]} c="#2a2d30" />
-        <Box s={[0.14, 0.14, 0.14]} p={[0, 0, -0.85]} c="#8b8f93" />
-      </group>
-      {/* bomba manual do acumulador (FD p. 337, 343) */}
-      <Box s={[0.16, 0.3, 0.16]} p={[0.2, 1.05, -0.42]} c={WHITE} />
-      <group ref={pump} position={[0.2, 1.2, -0.42]}>
-        <Box s={[0.035, 0.035, 0.75]} p={[0, 0.02, -0.36]} c="#1e2124" />
-      </group>
-      <Cyl r={0.012} h={1.6} p={[-0.25, 1.5, -0.1]} c="#2a2d30" seg={6} />
-      {/* manivela (Hand Crank 83133, FD p. 30): encaixa na ponta livre do motor; aqui guardada na base do guincho */}
-      <Cyl r={0.018} h={0.45} p={[1.3, 0.3, -0.52]} rot={[0, 0, Math.PI / 2]} c="#c41e1e" seg={8} />
-      <Cyl r={0.018} h={0.3} p={[1.52, 0.45, -0.52]} c="#c41e1e" seg={8} />
-      <Cyl r={0.024} h={0.14} p={[1.59, 0.6, -0.52]} rot={[0, 0, Math.PI / 2]} c="#1c1f22" seg={8} />
+    <group>
+      <primitive object={pv} /><primitive object={pr} /><primitive object={pa} />
+      {fio([W80.x, DY0, ZF], [POLIAS_X.vante - 0.12, 0.27, ZF], 'v1')}
+      {fio([POLIAS_X.vante + 0.12, 0.27, ZF], [TX - 0.224, 0.45, ZPE], 'v2')}
+      {fio([W80.x, DY0, ZA], [POLIAS_X.ajust + 0.06, 0.12, ZA - 0.06], 'r1')}
+      {fio([POLIAS_X.ajust + 0.06, 0.12, ZA - 0.06], [POLIAS_X.re + 0.12, 0.27, ZA], 'r2')}
+      {fio([POLIAS_X.re - 0.12, 0.27, ZA], [-TX + 0.224, 0.45, ZPE], 'r3')}
     </group>
   )
 }
@@ -153,8 +195,9 @@ function Winch({ fixed }: { fixed?: boolean }) {
 /** Plataforma de embarque e sua escada (fotos do tour, 07/12/2026): escada com as duas longarinas laterais,
  *  degraus verdes de borda clara, corrimao com travessa e montantes dos dois lados; plataforma sobre quatro pes,
  *  com rodape e guarda-corpo em todo o contorno, menos na chegada da escada e no lado da escotilha da baleeira. */
+const ZPF = -3.75      // linha dos pes da plataforma do lado do mar
 function Platform() {
-  const X0 = -3.45, X1 = -0.5, H = 3.1, Z0 = -5.13, Z1 = -4.27, run = X1 - X0, len = Math.hypot(run, H), ang = Math.atan2(H, run), N = 13
+  const X0 = -3.45, X1 = -0.5, H = PLAT_Y - 0.05, Z0 = -5.13, Z1 = -4.27, run = X1 - X0, len = Math.hypot(run, H), ang = Math.atan2(H, run), N = 13
   const steps = []
   for (let i = 1; i < N; i++) { const x = X0 + (run * i) / N, y = (H * i) / N
     steps.push(<Box key={i} s={[0.27, 0.04, Z1 - Z0 - 0.06]} p={[x, y, (Z0 + Z1) / 2]} c="#3f6f57" />)
@@ -162,17 +205,19 @@ function Platform() {
   return (
     <group>
       {/* plataforma: chapa, piso verde, travessas de baixo e quatro pes com sapatas */}
-      <Box s={[2.5, 0.08, 2.2]} p={[0.75, 3.1, -4.1]} c={YEL} />
-      <Box s={[2.3, 0.02, 2.0]} p={[0.75, 3.15, -4.1]} c="#3f6f57" />
-      {[[-0.4, -5.1], [1.9, -5.1], [-0.4, -3.1], [1.9, -3.1]].map(([x, z]) => <group key={`${x}${z}`}><Cyl r={0.06} h={3.06} p={[x, 1.53, z]} c={YEL} seg={8} /><Box s={[0.22, 0.03, 0.22]} p={[x, 0.015, z]} c="#8b8f93" /></group>)}
-      {[-5.1, -3.1].map(z => <Box key={z} s={[2.3, 0.1, 0.06]} p={[0.75, 2.98, z]} c={YEL} />)}
-      {[-0.4, 1.9].map(x => <Box key={x} s={[0.06, 0.1, 2.0]} p={[x, 2.98, -4.1]} c={YEL} />)}
-      {[-0.4, 1.9].map(x => <Box key={`d${x}`} s={[0.05, 0.05, 2.6]} p={[x, 1.9, -4.1]} r={[0.75, 0, 0]} c={YEL} />)}
+      <Box s={[2.5, 0.08, 2.2]} p={[0.75, H, -4.1]} c={YEL} />
+      <Box s={[2.3, 0.02, 2.0]} p={[0.75, H + 0.05, -4.1]} c="#3f6f57" />
+      {/* Gilney, 11/12/2026: os pes do lado do mar ficam recuados (z = -3,75): o cabo de queda corre pelo conves por baixo da
+          baleeira, por fora dos pes e afastado deles; o piso da plataforma avanca em balanco ate a escotilha. PROVISORIO: o recuo. */}
+      {[[-0.4, -5.1], [1.9, -5.1], [-0.4, ZPF], [1.9, ZPF]].map(([x, z]) => <group key={`${x}${z}`}><Cyl r={0.06} h={H - 0.04} p={[x, (H - 0.04) / 2, z]} c={YEL} seg={8} /><Box s={[0.22, 0.03, 0.22]} p={[x, 0.015, z]} c="#8b8f93" /></group>)}
+      {[-5.1, ZPF].map(z => <Box key={z} s={[2.3, 0.1, 0.06]} p={[0.75, H - 0.12, z]} c={YEL} />)}
+      {[-0.4, 1.9].map(x => <Box key={x} s={[0.06, 0.1, 2.0]} p={[x, H - 0.12, -4.1]} c={YEL} />)}
+      {[-0.4, 1.9].map(x => <Box key={`d${x}`} s={[0.05, 0.05, 1.85]} p={[x, H * 0.7, (-5.1 + ZPF) / 2]} r={[0.75, 0, 0]} c={YEL} />)}
       {/* guarda-corpo da plataforma: lado de dentro, fundo e trecho ao lado da chegada da escada; rodape */}
-      <RailSeg a={[-0.45, -5.15]} b={[1.95, -5.15]} y={3.14} />
-      <RailSeg a={[1.95, -5.15]} b={[1.95, -3.05]} y={3.14} />
-      <RailSeg a={[-0.45, -4.2]} b={[-0.45, -3.05]} y={3.14} />
-      <Box s={[2.4, 0.1, 0.02]} p={[0.75, 3.19, -5.17]} c={YEL} /><Box s={[0.02, 0.1, 2.1]} p={[1.97, 3.19, -4.1]} c={YEL} />
+      <RailSeg a={[-0.45, -5.15]} b={[1.95, -5.15]} y={H + 0.04} />
+      <RailSeg a={[1.95, -5.15]} b={[1.95, -3.05]} y={H + 0.04} />
+      <RailSeg a={[-0.45, -4.2]} b={[-0.45, -3.05]} y={H + 0.04} />
+      <Box s={[2.4, 0.1, 0.02]} p={[0.75, H + 0.09, -5.17]} c={YEL} /><Box s={[0.02, 0.1, 2.1]} p={[1.97, H + 0.09, -4.1]} c={YEL} />
       {/* escada: longarinas, degraus, corrimao, travessa e montantes dos dois lados */}
       {steps}
       <Box s={[0.3, 0.04, Z1 - Z0 - 0.06]} p={[X0 + 0.02, 0.03, (Z0 + Z1) / 2]} c={YEL} />
@@ -189,23 +234,47 @@ function Platform() {
   )
 }
 
-/** Estacao de baleeira estivada, sem manobra (n. 4 a bombordo; n. 1 e n. 3 a boreste). */
-function FixedStation({ x, name, sb }: { x: number; name: string; sb?: boolean }) {
-  const keelStowed = DAVIT.pivotY + DAVIT.armLen * Math.cos((DAVIT.angStowed * Math.PI) / 180) - DAVIT.fall0 - BOAT.hookY
-  const zStowed = FZ + DAVIT.armLen * Math.sin((DAVIT.angStowed * Math.PI) / 180)
+/** Partes que se movem de uma estacao de baleeira (as quatro sao iguais): torres, guincho, moitoes, cabos de queda, cabo de
+ *  acionamento externo, armario da botoeira e, menos na n. 2 (desenhada a parte, com tripulantes), a propria baleeira.
+ *  Desenhada no referencial de bombordo; as de boreste entram no grupo espelhado. */
+function Estacao({ q, name, so }: { q: Est; name?: string; so?: 'livre' }) {
+  const k0 = KEEL_EST, z0 = Z_EST, tampa = useRef<THREE.Group>(null!), mov = useRef<THREE.Group>(null!)
+  useFrame((_, dt) => { tampa.current.rotation.x += ((EB[BL.cxa] === q ? -1.9 : 0) - tampa.current.rotation.x) * Math.min(1, dt * 5); if (so) mov.current.visible = R.step?.kind === 'free' })
   return (
     <group>
-      <group position={[x, 0, 0]}>
-        <Tower sx={1} fixed /><Tower sx={-1} fixed />
-        <Winch fixed />
-        <Platform />
-        {[1, -1].map(sg => <Cyl key={sg} r={0.019} h={DAVIT.fall0 - 0.12} p={[sg * TX, keelStowed + BOAT.hookY + 0.12 + (DAVIT.fall0 - 0.12) / 2, zStowed]} c="#2b2f33" seg={6} />)}
-        <Box s={[13.2, 0.12, 0.1]} p={[0, 0.08, -0.15]} c={YEL} />
-      {/* Gilney, 10/12/2026: o guarda-corpo continuo que havia aqui foi retirado. Ele cruzava a area de descida das baleeiras e,
-          por estar dentro do grupo deslocado da estacao, sobrava no ar por cima do bote de resgate. Na frente da baleeira a borda
-          fica aberta; o guarda-corpo do Deck C e so o dos trechos <Rail> entre as estacoes. */}
+      <group position={[q.x, 0, 0]}>
+        <Tower sx={1} q={q} /><Tower sx={-1} q={q} />
+        <Winch q={q} />
+        <CaboExterno q={q} />
+        <Armario q={q} />
+        <group ref={mov}>
+        {name && [1, -1].map(sg => <Block key={`m${sg}`} s={sg} q={q} />)}
+        {name && [1, -1].map(sg => <Rope key={`f${sg}`} r={0.0095 * 2} a={v => { const e = poseEst(q); v.set(sg * TX, e.headY, e.headZ) }} b={v => { const e = poseEst(q); if ((sg > 0 ? q.hF : q.hA) && !q.livre) v.set(sg * TX, e.keelY + BOAT.hookY + BLOCK_TOP, e.z); else v.set(sg * TX, WATER_Y + 1.6, e.headZ) }} />)}
+        </group>
+        {[1, -1].map(s => <Rope key={`c${s}`} r={0.0095} a={v => v.set(s * TX, 2.36 + 0.14, DAVIT.pivotZ - 0.565)} b={v => { const fb = poseEst(q).fb; v.set(s * TX, fb.C[1] + 0.15, DAVIT.pivotZ + fb.C[0]) }} />)}
       </group>
-      <Lifeboat fixed={{ x, y: keelStowed, z: zStowed, name, sb }} />
+      {name && <Lifeboat fixed={{ name, sb: q.sb, so, k0, z0, pos: () => { const e = poseEst(q); return [q.x + e.x, e.keelY, e.z, e.roll, e.yaw, e.pitch] },
+        hatch: () => q.kHatch, bow: () => q.bow, luz: () => EB[BL.dentro] === q, pull: () => (EB[BL.dentro] === q ? q.pullK : 0), hooks: () => (q.hF && q.hA ? 1 : 0) }} />}
+      {/* caixa de coletes de abandono sob o patamar da escada (uma por baleeira; Gilney, 11/12/2026) e patamares amarelos soldados
+          no piso, de onde o MCB reencaixa o gato das trapas (PROVISORIO: tamanho e lugar exato dos patamares) */}
+      <group position={[q.x + 0.75, 0, -4.42]}>
+        <Box s={[1.8, 0.9, 1.0]} p={[0, 0.45, 0]} c="#e8641f" />
+        <group ref={tampa} position={[0, 0.9, -0.5]}><Box s={[1.84, 0.06, 1.04]} p={[0, 0.03, 0.5]} c="#d95a1a" /></group>
+        <Box s={[1.5, 0.3, 0.8]} p={[0, 0.72, 0]} c="#ff7a1a" />
+      </group>
+      {[[TX - 1.3, -3.9], [-(TX - 1.3), -3.3]].map(([x, z]) => <group key={x} position={[q.x + x, 0, z]}><Box s={[0.7, 0.36, 0.42]} p={[0, 0.18, 0]} c={YEL} /><Box s={[0.6, 0.02, 0.34]} p={[0, 0.37, 0]} c="#3f6f57" /></group>)}
+    </group>
+  )
+}
+/** Partes fixas de uma estacao de baleeira: plataforma de embarque, polias e cabos do conves, borda amarela e o pequeno
+ *  guarda-corpo do triangulo (nas de re ele e mais curto, para nao entrar na area de descida da baleeira vizinha). */
+function FixedStation({ x }: { x: number }) {
+  return (
+    <group position={[x, 0, 0]}>
+      <Platform />
+      <DeckRig />
+      {x !== 0 && <RailSeg a={[5.85, -0.2]} b={[6.55, -0.2]} y={0} />}
+      <Box s={[13.2, 0.12, 0.1]} p={[0, 0.08, -0.15]} c={YEL} />
     </group>
   )
 }
@@ -220,7 +289,9 @@ function Side({ sb }: { sb?: boolean }) {
       <Box s={[XFB - XC, 24 + B, 7.7]} p={[(XFB + XC) / 2, (-24 + B) / 2, -3.85]} c="#d5d7d8" rough={0.85} />
       <Box s={[XFB - XS, 0.2, 7.7]} p={[(XFB + XS) / 2, -0.1, -3.85]} c={DECK} rough={0.95} />
       <Box s={[XFB - XC, 0.01, 7.7]} p={[(XFB + XC) / 2, B + 0.005, -3.85]} c="#c9c7c0" rough={0.9} />
-      <Rail x0={6.6} x1={XFB} />
+      {/* o trecho de 5,75 a 6,6 e o pequeno guarda-corpo em que fica pendurado o triangulo vermelho do cabo de acionamento
+          externo (Gilney, 11/12/2026); fica a vante da proa da baleeira, fora da area de descida */}
+      <Rail x0={5.75} x1={XFB} />
       <RailSeg a={[XFB, -0.2]} b={[XFB, -7.6]} y={0} />
       {/* compartimento por fora do corredor estreito, com venezianas e porta estanque (vistos nas gravacoes) */}
       <Box s={[PASS.xWide - XC, H, -PASS.zCasing]} p={[(PASS.xWide + XC) / 2, B + H / 2, PASS.zCasing / 2]} c="#e9e7e1" />
@@ -247,8 +318,7 @@ function Side({ sb }: { sb?: boolean }) {
 }
 
 export function Station() {
-  const keelStowed = DAVIT.pivotY + DAVIT.armLen * Math.cos((DAVIT.angStowed * Math.PI) / 180) - DAVIT.fall0 - BOAT.hookY
-  const zStowed = FZ + DAVIT.armLen * Math.sin((DAVIT.angStowed * Math.PI) / 180)
+  const keelStowed = KEEL_EST, zStowed = Z_EST
   const CL = -BEAM / 2
   return (
     <group>
@@ -266,54 +336,45 @@ export function Station() {
       <Box s={[XFB + BOW_LEN + 80, 1.4, 0.05]} p={[(XFB + BOW_LEN - 80) / 2 - 20, WATER_Y + 0.5, 0.03]} c="#7a2a20" />
       {/* bombordo: baleeira n. 4 estivada e corredor do Deck B com as balsas */}
       <Side />
-      <Box s={[13.2, 0.12, 0.1]} p={[0, 0.08, -0.15]} c={YEL} />
-      <FixedStation x={B4_X} name="NO.4  LAGUNA STAR" />
+      <FixedStation x={0} /><FixedStation x={B4_X} />
       {/* boreste: espelho de bombordo, com as baleeiras n. 1 (a vante) e n. 3 (a re) estivadas */}
       <group position={[0, 0, -BEAM]} scale={[1, 1, -1]}>
         <Side sb />
-          <FixedStation x={0} name="NO.1  LAGUNA STAR" sb />
-        <FixedStation x={B4_X} name="NO.3  LAGUNA STAR" sb />
+        <FixedStation x={0} /><FixedStation x={B4_X} />
       </group>
       <Route />
       <Bow />
       </Static>
 
-      {/* caixa da botoeira e tomada do cabo de energia, na antepara */}
-      <Box s={[0.5, 0.7, 0.2]} p={[-8.2, 1.5, -7.6]} c="#f3f1ea" />
-      <Box s={[0.3, 0.3, 0.22]} p={[-6.2, 1.0, -4.3]} c="#f3f1ea" />
-      <Cyl r={0.04} h={1.0} p={[-6.2, 0.5, -4.3]} c="#8b8f93" seg={8} />
-      <Box s={[0.9, 1.05, 0.7]} p={[6.9, 0.52, -3.9]} c={YEL} />
-
-      {/* botoeira de icamento no costado (FD p. 36, desenho 83101): EM.STOP vermelho em cima, UP verde embaixo */}
-      <Cyl r={0.03} h={1.2} p={[-8.35, 0.6, -0.42]} c={YEL} seg={8} />
-      <Box s={[0.075, 0.141, 0.059]} p={[-8.35, 1.25, -0.42]} c="#d9dbd6" />
-      <Cyl r={0.02} h={0.02} p={[-8.35, 1.275, -0.46]} rot={[Math.PI / 2, 0, 0]} c="#c41e1e" seg={12} />
-      <Cyl r={0.017} h={0.016} p={[-8.35, 1.235, -0.458]} rot={[Math.PI / 2, 0, 0]} c="#1f9d4d" seg={12} />
-      <Tower sx={1} /><Tower sx={-1} />
-      <Winch />
-      <Platform />
+      {/* partes moveis das quatro estacoes. A caixa branca da tomada e o cabo de energia foram retirados (Gilney, 11/12/2026) */}
+      <Estacao q={EB[0]} name="NO.2  LAGUNA STAR" so="livre" />
+      <Estacao q={EB[1]} name="NO.4  LAGUNA STAR" />
+      <group position={[0, 0, -BEAM]} scale={[1, 1, -1]}>
+        <Estacao q={EB[2]} name="NO.1  LAGUNA STAR" />
+        <Estacao q={EB[3]} name="NO.3  LAGUNA STAR" />
+      </group>
+      <Block s={1} /><Block s={-1} />
 
       {/* cabos de queda: da cabeca do turco ao gato */}
       {[1, -1].map(s => (
         <group key={s}>
-          <Rope r={0.0095 * 2} show={() => S.hooks > 0.5}
+          <Rope r={0.0095 * 2} show={() => S.hooks > 0.5 && R.step?.kind !== 'free'}
             a={v => { const p = pose(); v.set(s * TX, p.headY, p.headZ) }}
-            b={v => { const p = pose(); v.set(s * TX + p.x, p.keelY + BOAT.hookY + 0.12, p.z) }} />
-          <Rope r={0.0095 * 2} show={() => S.hooks <= 0.5}
+            b={v => { const p = pose(); v.set(s * TX + p.x, p.keelY + BOAT.hookY + BLOCK_TOP, p.z) }} />
+          <Rope r={0.0095 * 2} show={() => S.hooks <= 0.5 && R.step?.kind !== 'free'}
             a={v => { const p = pose(); v.set(s * TX, p.headY, p.headZ) }}
             b={v => { const p = pose(); v.set(s * TX, WATER_Y + 1.6, p.headZ) }} />
         </group>
       ))}
-      {/* cabo de controle remoto, Ø3 mm (FD p. 25): cabeca do turco de re ao teto da baleeira */}
-      <Rope r={0.006} color="#8f969c" show={() => S.hooks > 0.5}
-        a={v => { const p = pose(); v.set(-TX + 0.2, p.headY - 0.2, p.headZ) }}
-        b={v => { const p = pose(); v.set(BP.handle[0] + p.x, p.keelY + BOAT.hoa, p.z + BP.handle[2]) }} />
-      {/* ramal do cabo remoto para o comando do conves */}
-      <Rope r={0.006} color="#8f969c" a={v => v.set(-2.68, 1.3 + M.pullK * 0.3, -3.4)} b={v => v.set(-5.6, 0.5, -2.6)} />
-      <Rope r={0.006} color="#8f969c" a={v => v.set(-5.6, 0.5, -2.6)} b={v => v.set(-7.75, 1.2, -1.15)} />
-      {/* cabo de energia */}
-      <Rope r={0.02} color="#16181a" show={() => S.cable > 0.5}
-        a={v => v.set(-6.2, 1.0, -4.2)} b={v => v.set(BP.plug[0], keelStowed + BP.plug[1], zStowed + BP.plug[2] - 0.1)} />
+      {/* cabo de controle remoto, Ø3 mm (N73770, p. 25): no bombordo vai do guincho (a vante) pelo conves ate a torre de RE,
+          sobe a torre, passa pelos moitoes da cabeca do turco de re e desce pela passagem no teto da baleeira */}
+      <Rope r={0.004} color="#8f969c" a={v => v.set(W80.x - 0.3, 0.25, W80.z - 0.95)} b={v => v.set(-TX + 0.35, 0.25, DAVIT.pivotZ - 0.9)} />
+      <Rope r={0.004} color="#8f969c" a={v => v.set(-TX + 0.35, 0.25, DAVIT.pivotZ - 0.9)} b={v => v.set(-TX + 0.2, 2.3, DAVIT.pivotZ - 0.6)} />
+      <Rope r={0.004} color="#8f969c" a={v => v.set(-TX + 0.2, 2.3, DAVIT.pivotZ - 0.6)}
+        b={v => { const fb = pose().fb; v.set(-TX + 0.16, fb.H[1] + 0.17 + (fb.C[1] - fb.H[1]) * 0.25, DAVIT.pivotZ + fb.H[0] + (fb.C[0] - fb.H[0]) * 0.25) }} />
+      <Rope r={0.004} color="#8f969c" show={() => S.hooks > 0.5}
+        a={v => { const fb = pose().fb; v.set(-TX + 0.16, fb.H[1] + 0.17 + (fb.C[1] - fb.H[1]) * 0.25, DAVIT.pivotZ + fb.H[0] + (fb.C[0] - fb.H[0]) * 0.25) }}
+        b={v => { const p = pose(); v.set(BP.handle[0] + p.x, p.keelY + BOAT.hoa - 0.5, p.z + BP.handle[2]) }} />
       {/* boca, amarrada bem a vante (FD p. 111) */}
       <Rope r={0.02} color="#cfc7b2" show={() => S.painter > 0.5}
         a={v => v.set(13, DECK_B + 1.15, -1.55)} b={v => { const p = pose(); v.set(5.25 + p.x, p.keelY + 1.9, p.z) }} />

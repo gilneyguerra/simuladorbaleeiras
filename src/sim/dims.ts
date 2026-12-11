@@ -32,16 +32,41 @@ export const BP = {
   skates: [-2.775, -1.408, 0.959, 2.525],                      // FD p. 6: 4 patins, cotas 2620 / 1367 / 2367 / 1566 a partir da popa
 }
 
+/** Bote de resgate rapido Stinger Jet. Fonte: Final Drawings p. 48 (NB5719) e p. 54 (NB5717); manual do bote p. 378-391.
+ *  Com cota no desenho: 6 350 x 2 300 x 2 550 mm e gato a 2 060 mm acima da quilha.
+ *  PROVISORIO (lido por escala, sem cota): secoes do casco, posicao do console, dos assentos e do arco de re. */
+export const STG = { loa: 6.35, boa: 2.3, h: 2.55, hookY: 2.06, hookX: -0.57,   // gato a 3 745 mm da proa (NB5719)
+  deckY: 0.62, sheer: 0.95 }
+
+/** Turco VIP1000, mecanismo de 4 barras, no referencial da torre: origem no conves sob o eixo principal, z para fora
+ *  (costado), y para cima, em m. Pontos medidos no NB5694 (Final Drawings p. 21, bombordo, 1:25) e conferidos no NB5674
+ *  (p. 23, 1:10) e no NB5677 (p. 26): A eixo principal; B olhal do tirante na torre; C eixo do braco superior no principal;
+ *  D cauda do braco superior (olhal do tirante); H polia de cabeca. C, D e H estao na posicao estivada. Rebatido, o braco
+ *  principal fica a 55,2 graus da vertical e o mecanismo leva H a (4,45; 2,34); medido no desenho (4,39; 2,15). */
+export const VIP = {
+  A: [0, 0.159] as [number, number], B: [0.016, 1.127] as [number, number],
+  C: [-0.143, 4.143] as [number, number], D: [-0.635, 4.127] as [number, number], H: [1.038, 4.143] as [number, number],
+  angStowed: -2.05, angOut: 55.15,   // graus do braco principal (A->C) a partir da vertical, para fora
+  rSheave: 0.12,                     // o cabo de queda desce pelo lado de fora da polia de cabeca
+}
+
 export const DAVIT = {
   towerX: BOAT.hookDist / 2,  // FD p. 24: distancia entre torres = distancia entre gatos
-  foundationZ: -3.217,        // FD p. 24: fundacao do turco a 3 217 do costado
-  // PROVISORIO: geometria do braco (o arquivo nao da alcance nem altura com legenda)
-  pivotY: 0.6,
-  armLen: 6.2,
-  angStowed: 17,   // graus a partir da vertical, para fora
-  angOut: 58,
-  fall0: 2.37,     // comprimento do cabo de queda com o barco estivado
+  foundationZ: -3.217,        // FD p. 24: face de dentro da fundacao a 3 217 do costado (conferido no NB5694)
+  pivotZ: -2.57,              // NB5694: eixo principal a 2,57 m do costado (z = 0)
+  hookStowedY: 3.11,          // NB5694: gato da baleeira estivada a 3,11 m do conves (quilha a 1,38 m)
 }
+
+/** Guincho W 80 LLD (NB5694 e NB5714): junto a torre de VANTE, eixo dos tambores atravessado, bloco do freio para fora.
+ *  x: eixo dos tambores; z: meio da base; y: eixo dos tambores acima do conves (com a fundacao N83839). */
+export const W80 = { x: BOAT.hookDist / 2 - 1.29, z: -2.57 - 0.065, axisY: 0.47,
+  // pontos no referencial do guincho (x a vante, z para fora): pivo do braco do freio e bomba manual
+  // braco do freio (detalhe WINCHBRAKE, Gilney 11/12/2026): suporte na face de re do bloco, a 0,80 m do conves
+  lever: [-0.262, 0.80, 0.69] as [number, number, number], pump: [-0.502, 1.19, 0.60] as [number, number, number] }
+
+/** Plataforma de embarque: piso na altura da soleira da escotilha lateral (quilha a 1,38 m + 1,30 m). PROVISORIO: o desenho
+ *  da plataforma (yard supply) nao esta no Final Drawings. */
+export const PLAT_Y = 2.65
 
 export const WINCH = {
   lowerMax: 45 / 60,   // m/s. FD p. 17: arriamento ajustavel ate 45 m/min (padrao)
@@ -59,7 +84,7 @@ export const DADOS: Dado[] = [
   { item: 'Comprimento / boca / altura', valor: '10,79 / 2,91 / 2,92 m', fonte: 'Final Drawing p. 6 e pintura do costado (vídeo). A especificação da p. 5 traz altura de 2,85 m' },
   { item: 'Distância entre gatos e entre torres', valor: '10,34 m', fonte: 'Final Drawing p. 5, 6, 24' },
   { item: 'Peso carregada', valor: '12 365 kg', fonte: 'Final Drawing p. 5, 19 (12 600 kg no desenho da p. 6)' },
-  { item: 'Turco', valor: 'VIP1000, gravidade, braço pivotante; fundação a 3,217 m do costado', fonte: 'Final Drawing p. 16, 24' },
+  { item: 'Turco', valor: 'VIP1000, gravidade, 4 barras (braço principal, braço superior e tirantes); 4,39 m de altura; eixo principal a 2,57 m do costado; fundação a 3,217 m', fonte: 'Final Drawing p. 16, 21 (NB5694), 23 (NB5674), 24, 26' },
   { item: 'Guincho', valor: 'W 80 LD; arriamento até 45 m/min; içamento 3,1 m/min', fonte: 'Final Drawing p. 17' },
   { item: 'Freio', valor: 'Retenção multidisco (mola, liberação hidráulica); arriamento hidráulico em duas velocidades', fonte: 'Final Drawing p. 17, 329, 335' },
   { item: 'Cabo de controle remoto', valor: 'Aço Ø3 mm, do tambor do guincho à cabeça do turco e ao teto da baleeira', fonte: 'Final Drawing p. 25' },
@@ -71,7 +96,9 @@ export const DADOS: Dado[] = [
   { item: 'Pino de segurança do turco', valor: 'Só em manutenção; guardado num suporte soldado no turco, logo abaixo do ponto de instalação', fonte: 'Final Drawings p. 316 e Gilney, 08/12/2026' },
   { item: 'Eslinga de manutenção (hanging-off)', valor: 'Esticador de barra com uma manilha em cada ponta, do olhal do braço superior do turco ao olhal do conjunto do gato, a vante e a ré', fonte: 'Final Drawings p. 33 (NC1418A) e Gilney, 08/12/2026' },
   { item: 'Botoeira de içamento', valor: 'EM.STOP vermelho em cima, UP verde embaixo; 74 x 141 x 59 mm', fonte: 'Final Drawings p. 36 (83101)' },
-  { item: 'Geometria do braço do turco (comprimento, ângulos, alcance)', valor: 'Braço de 6,2 m, de 17° a 58°', fonte: 'Forma de desenho; o arquivo não traz alcance nem altura com legenda', provisorio: true },
+  { item: 'Geometria do turco (4 barras)', valor: 'Braço principal de 3,99 m, de -2° a 55° da vertical; cabeça a 4,14 m estivado e a 4,45 m para fora do eixo rebatido; gato estivado a 3,11 m do convés', fonte: 'Medida por escala no NB5694 (p. 21) e no NB5674 (p. 23); os desenhos não cotam esses pontos', provisorio: true },
+  { item: 'Guincho W80', valor: 'Junto à torre de vante, 1,29 m a ré dela; eixo dos tambores atravessado, bloco do freio para o costado; cabo de ré pelo convés até a torre de ré; cabo remoto da baleeira pela torre de ré', fonte: 'Final Drawing p. 21-22 (NB5694, NB5712), 25 (N73770), 30-31 (NB5672, NB5714)' },
+  { item: 'Altura da plataforma de embarque', valor: '2,65 m', fonte: 'Soleira da escotilha com a baleeira estivada (NB5694 e NB5680); o desenho da plataforma não está no arquivo', provisorio: true },
   { item: 'Cintos de segurança e arranjo dos assentos', valor: 'Cadarço azul e laranja alternado, preso em dois ganchos altos e junto ao assento; interior branco; 44 assentos desenhados', fonte: 'Foto de referência enviada por Gilney (foto de banco de imagens, não da baleeira nº 2). O arranjo dos 90 assentos está no desenho N13074 (p. 9), não disponível', provisorio: true },
   { item: 'Rota de fuga: sequência dos pontos', valor: 'Baleeiras 2 e 4 (Deck C), escada a ré da baleeira 4, balsas a vante do pé da escada (Deck B), escada para o Deck A sob a primeira, bote de resgate a ré (Deck A); tudo a bombordo', fonte: 'Guia de movimentação pelas rotas de fuga e escadas (fotos de bordo) e respostas de Gilney em 06/12/2026' },
   { item: 'Desnível do Deck C ao Deck A', valor: '6,6 m', fonte: 'Cotas DECK (29700) e DECK (23100) do NB5813, Final Drawing p. 18' },

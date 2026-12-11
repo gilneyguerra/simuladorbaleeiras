@@ -51,7 +51,12 @@ Para abrir direto em um passo: acrescente `?modo=1&passo=5` ao endereço.
 | `src/sim/state.ts` | Estado da cena e física da descida |
 | `src/sim/nav.ts` | Pisos, escadas e obstáculos por onde o executante anda (Decks C, B e A, os dois bordos e o castelo de proa) |
 | `src/sim/anchor.ts` | Guincho de âncora: freio, mordente, manete, botoeira e amarra |
-| `src/scene/` | Modelo 3D: baleeira, turco, guincho, convés, rota de fuga (`Route.tsx`), castelo de proa (`Bow.tsx`), mãos, corpo, câmera |
+| `modelos/` | Modelos 3D em GLB para abrir no Blender ou em outro programa: baleeira, turco VIP1000, guincho W80, moitão, polias do convés, bote de resgate, turco SA 3,5, guincho W50RS e a estação montada (ver `docs/MODELOS-3D.md`) |
+| `src/modelos/` | Os mesmos GLB, embutidos no simulador pelo build |
+| `tools/cad/` | Modelos CAD (build123d, skill text-to-cad) que geram os GLB |
+| `tools/modelos/visor/` | Visor dos GLB no navegador (`npm run visor`) |
+| `tools/avatar/` | Visor dos bonecos (`npm run bonecos`) |
+| `src/scene/` | Cena 3D: baleeira, turco, guincho, convés, rota de fuga (`Route.tsx`), castelo de proa (`Bow.tsx`), mãos, corpo, câmera |
 | `docs/ESCOPO.md` | Escopo, dados e pendências |
 | `docs/ROTA-DE-FUGA.md` | Rota de fuga de bombordo: o que as gravações mostram e o que é provisório |
 | `docs/BORESTE-E-PROA.md` | Boreste, passarelas, corredor até a proa e guincho de âncora |
@@ -66,6 +71,8 @@ npm install
 npm run dev      # abre em http://localhost:5173 e recarrega a cada alteração
 npm run build    # gera dist/index.html, arquivo único
 ```
+
+Se alterar os modelos em `tools/cad/`, regere e exporte os GLB como está em `docs/MODELOS-3D.md`, antes do build.
 
 Depois do build, copie `dist/index.html` por cima de
 `Simulador de Baleeiras.html`.

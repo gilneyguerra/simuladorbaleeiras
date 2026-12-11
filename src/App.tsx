@@ -21,10 +21,11 @@ import { J as JMP, SALTOS, destino } from './sim/jump'
 import { G as FG, PECAS, PICK, fireAct, firePrompt, fireVisor, resetFire, vestido } from './sim/fire'
 import { AB, ALARMES, NPE, PASSOS_PE, alarmeLiga, alarmePara, musterC, musterE, musterPick, musterPrompt, passo, resetMuster } from './sim/muster'
 import { MusterCrew } from './scene/Muster'
+import { BL, VISTAS_BAL, balB, balC, balE, balG, balM, balPrompt, balResumo, balX, resetBaleeiras } from './sim/baleeiras'
 import { RS, VISTAS_BOTE, alturaAgua, rescueB, rescueC, rescueE, rescueM, rescuePrompt, resetRescue } from './sim/rescue'
 import { PASSOS_REB, T as TW, TOW, VISTAS_REB, nextTowView, resetTow, towAct, towHud, towKey, towPrompt, tug } from './sim/tow'
 import { DECK_A, DECK_B, placeName } from './sim/nav'
-import { M, R, S, T, pose, resetSim, setGesture, type Keys } from './sim/state'
+import { M, R, S, T, pose, resetSim, setGesture, type Keys, ZOOM, K15 } from './sim/state'
 import { BOAT, DADOS, WATER_Y, WINCH } from './sim/dims'
 
 const AJUDA: Record<string, string> = {
@@ -72,6 +73,9 @@ function jumpTo(mode: Mode, idx: number) {
   STEPS[mode].slice(0, idx).forEach(s => {
     if (s.kind === 'quiz') s.act?.()
     else if (s.goal === 'swing') M.swing = 1
+    else if (s.goal === 'lashF' || s.goal === 'lashA') T[s.goal] = 0
+    else if (s.goal === 'up') { M.afloat = false; M.drop = 0; M.swing = K15 }
+    else if (s.goal === 'crank') M.swing = 0
     else { M.swing = 1; M.drop = 100; M.afloat = true; T.lingueta = 1 }
   })
   T.jog = 0
@@ -140,7 +144,7 @@ export default function App() {
   const recRef = useRef(() => {})
   const [aviso, setAviso] = useState(true)
   const [hud, setHud] = useState({ h: 0, v: 0, sw: 0, pull: 0, keys: '', blocked: false })
-  const [anc, setAnc] = useState({ rs: { cam: 0, rec: false, motor: 0, bordo: false, ct: 0, view: 0, nav: false, nos: 0, s: 0, alt: 0, pino: true, cinta: true, ls: false, crank: false, mao: false, msg: '', bad: false, cw: false }, ab: { al: -1, cab: 0, nome: '', colete: 0, cartao: 0, num: 0, pres: false, n: 0, msg: '', bad: false, fim: '', passo: 0, est: 0 }, fg: { on: PECAS.map(() => false), sel: 0, msg: '', bad: false, visor: false, porta: false }, fm: { open: [false, false, false], sel: 0, msg: '', bad: false, hold: -1, near: -1, yaw: 0, elev: 0, hit: false }, tx: { tie: false, plt: false, pv: false, tOpen: 0, press: 0, shots: 6, safe: false, elev: 0, ahts: -1, wait: false, voo: false, hit: false }, falta: 99, brake: 1, stopper: 1, pin: 1, cable: 1, area: false, power: false, view: 0, nq: 0, radio: '', fase: '', out: 0, msg: '', bad: false, i: 0, errs: 0, done: false, nome: '', keys: '', ctx: 'rota' as 'rota' | 'anchor' | 'raft' | 'boat' | 'tow' | 'ladder' | 'foam' | 'fire' | 'monitor' | 'muster' | 'rescue', rnome: '', li: 0, lerrs: 0, lout: 0, lmsg: '', lbad: false, lview: 0, lcap: '', ti: 0, terrs: 0, tout: 0, tmsg: '', tbad: false, tview: 0, tcap: '', those: false, tvalve: false, ri: 0, rerrs: 0, rdone: false, rmsg: '', rbad: false, rcap: '' })
+  const [anc, setAnc] = useState({ mv: { r: null as ReturnType<typeof balResumo>, view: 0, msg: '', bad: false }, rs: { cam: 0, rec: false, motor: 0, bordo: false, ct: 0, view: 0, nav: false, nos: 0, s: 0, alt: 0, pino: true, cinta: true, ls: false, crank: false, mao: false, msg: '', bad: false, cw: false }, ab: { al: -1, cab: 0, nome: '', colete: 0, cartao: 0, num: 0, pres: false, n: 0, msg: '', bad: false, fim: '', passo: 0, est: 0 }, fg: { on: PECAS.map(() => false), sel: 0, msg: '', bad: false, visor: false, porta: false }, fm: { open: [false, false, false], sel: 0, msg: '', bad: false, hold: -1, near: -1, yaw: 0, elev: 0, hit: false }, tx: { tie: false, plt: false, pv: false, tOpen: 0, press: 0, shots: 6, safe: false, elev: 0, ahts: -1, wait: false, voo: false, hit: false }, falta: 99, brake: 1, stopper: 1, pin: 1, cable: 1, area: false, power: false, view: 0, nq: 0, radio: '', fase: '', out: 0, msg: '', bad: false, i: 0, errs: 0, done: false, nome: '', keys: '', ctx: 'rota' as 'rota' | 'anchor' | 'raft' | 'boat' | 'tow' | 'ladder' | 'foam' | 'fire' | 'monitor' | 'muster' | 'rescue' | 'crank', rnome: '', li: 0, lerrs: 0, lout: 0, lmsg: '', lbad: false, lview: 0, lcap: '', ti: 0, terrs: 0, tout: 0, tmsg: '', tbad: false, tview: 0, tcap: '', those: false, tvalve: false, ri: 0, rerrs: 0, rdone: false, rmsg: '', rbad: false, rcap: '' })
   const [seed, setSeed] = useState(1)
   const [locked, setLocked] = useState(false)
   const viewRef = useRef<HTMLDivElement>(null)
@@ -187,6 +191,13 @@ export default function App() {
     if (cq?.length === 6 && R.step) R.step = { ...R.step, cam: { frame: 'boat', p: [cq[0], cq[1], cq[2]], t: [cq[3], cq[4], cq[5]], id: 'teste' } }
     // auxilio de teste: ?puxar=1 ou 2 mantem o cabo puxado nos passos interativos
     // auxilio de teste: ?gesto=point|reach|pump|both|pull|handle mantem as maos nesse gesto
+    // auxilio de teste: ?vista=1..5 abre o bote de resgate nessa vista de camera
+    const vq = Number(q.get('vista')); if (vq >= 1 && vq <= 5) setTimeout(() => { RS.view = vq as typeof RS.view }, 300)
+    // auxilio de teste: ?escada=1 (sem a lona, enrolada), m (meio arriada) ou 2 (toda arriada)
+    const eq = q.get('escada'); if (eq) setTimeout(() => LADS.forEach(l => { l.tarpT = 1; l.tarp = 1; l.out = eq === '2' ? LEN : eq === 'm' ? LEN * 0.3 : 0; l.done = eq === '2' }), 700)
+    // auxilio de teste: ?salto=texto poe o tripulante no ponto da lista de saltos cujo nome contem o texto (modo livre)
+    const sq = q.get('salto'), sj = sq ? SALTOS.find(j => j.nome.toLowerCase().includes(sq.toLowerCase())) : undefined; if (sj) setTimeout(() => { JMP.req = destino(sj) }, 500)
+    const oq = q.get('olho')?.split(',').map(Number); if (oq?.length === 6) (window as unknown as { __olho?: number[] }).__olho = oq
     const gq = q.get('gesto')
     if (gq) setInterval(() => { M.gesture = gq as typeof M.gesture }, 100)
     const px = Number(q.get('puxar'))
@@ -197,11 +208,11 @@ export default function App() {
   useEffect(() => {
     if (screen !== 'run') return
     const id = setInterval(() => { const p = pose(); if (R.keys.w || R.keys.a || R.keys.s || R.keys.d) { andou.current += 0.12; if (andou.current > 6) setDica(false) } setHud({ h: p.toWater, v: M.speed * 60, sw: M.swing, pull: M.pull, keys: (['w', 'a', 's', 'd'] as const).filter(k => R.keys[k]).join(''), blocked: M.blocked })
-      const pr = rescuePrompt() ?? ladPrompt() ?? towPrompt() ?? monPrompt() ?? foamPrompt() ?? musterPrompt() ?? firePrompt() ?? prompt(), free = R.step?.kind === 'free'
-      const boat = free && AB.al < 0 && Math.abs(M.py) < 0.4 && Math.hypot(M.px - BOAT_HP[0], M.pz - BOAT_HP[1]) < 1.8
+      const pr = balPrompt() ?? rescuePrompt() ?? ladPrompt() ?? towPrompt() ?? monPrompt() ?? foamPrompt() ?? musterPrompt() ?? firePrompt() ?? prompt(), free = R.step?.kind === 'free'
+      const boat = false      // o ponto "Baleeira n. 2 · guincho e turco" (manobras guiadas) saiu do andar livre (Gilney, 11/12/2026)
       nearBoat.current = boat
-      const ctx = !free ? 'rota' : RS.near || RS.bordo ? 'rescue' : boat ? 'boat' : (RB.near || RB.busy) && AB.al < 0 ? 'raft' : LD.near >= 0 ? 'ladder' : TW.near ? 'tow' : FM.hold >= 0 || FM.monNear >= 0 ? 'monitor' : FM.near ? 'foam' : FG.near >= 0 && AB.al < 0 ? 'fire' : AB.al >= 0 || AB.fimT > 0 || AB.nc >= 0 || AB.ne >= 0 ? 'muster' : FG.near >= 0 ? 'fire' : M.px > 8.6 && Math.abs(M.py - DECK_B) < 0.4 ? 'anchor' : 'rota'
-      setAnc({ rs: { cam: RS.cam, rec: RS.v > 0 && RS.pull === 0, motor: RS.motor, bordo: RS.bordo, ct: RS.ct, view: RS.view, nav: RS.bordo && RS.livre, nos: Math.abs(RS.vel) * 1.944, s: RS.s, alt: alturaAgua(), pino: RS.pino, cinta: RS.cinta, ls: RS.ls, crank: RS.crank, mao: RS.mao, msg: RS.msg, bad: RS.bad, cw: RS.cw > 0.5 }, ab: { al: AB.al, cab: AB.cab, nome: AB.nome, colete: AB.colete, cartao: AB.cartao, num: AB.num, pres: AB.pres, n: AB.est >= 0 ? AB.prs[AB.est] : 0, msg: AB.msg, bad: AB.bad, fim: AB.fimT > 0 ? AB.fim : '', passo: passo(), est: AB.est }, fg: { on: [...FG.on], sel: FG.sel, msg: FG.msg, bad: FG.bad, visor: FG.visor, porta: FG.near >= 0 && FG.aberta[FG.near] }, fm: { open: [...FM.open], sel: FM.sel, msg: FM.msg, bad: FM.bad, hold: FM.hold, near: FM.monNear, yaw: FM.hold >= 0 ? Math.atan2(Math.sin(FM.aim[FM.hold].yaw - FM.base[FM.hold]), Math.cos(FM.aim[FM.hold].yaw - FM.base[FM.hold])) : 0, elev: FM.hold >= 0 ? FM.aim[FM.hold].elev : 0, hit: FM.hold >= 0 && !!FM.hit[FM.hold] }, tx: towHud(), falta: ALVO - A.out, brake: A.brake, stopper: A.stopperT, pin: A.pinT, cable: A.cableT, area: A.area, power: A.power, view: A.view, nq: A.nq, radio: A.radio, fase: ctx === 'anchor' ? ferro().fase : '', out: A.out, msg: A.msg, bad: A.bad, i: A.i, errs: A.errs, done: A.done, ctx, ri: RB.i, rerrs: RB.errs, rdone: RB.done, rmsg: RB.msg, rbad: RB.bad, rcap: RB.cap, rnome: RB.nome, li: LADS[Math.max(0, LD.near)].i, lerrs: LADS[Math.max(0, LD.near)].errs, lout: LADS[Math.max(0, LD.near)].out, lmsg: LADS[Math.max(0, LD.near)].msg, lbad: LADS[Math.max(0, LD.near)].bad, lview: LD.view, lcap: LD.desc >= 0 ? LD.cap : '', ti: TW.i, terrs: TW.errs, tout: TW.out, tmsg: TW.msg, tbad: TW.bad, tview: TW.view, tcap: tug().cap, those: TW.hose, tvalve: TW.valveT > 0,
+      const ctx = !free ? 'rota' : (BL.dentro >= 0 || (BL.est >= 0 && (BL.near || BL.mao))) && AB.al < 0 ? 'crank' : RS.near || RS.bordo ? 'rescue' : boat ? 'boat' : (RB.near || RB.busy) && AB.al < 0 ? 'raft' : LD.near >= 0 ? 'ladder' : TW.near ? 'tow' : FM.hold >= 0 || FM.monNear >= 0 ? 'monitor' : FM.near ? 'foam' : FG.near >= 0 && AB.al < 0 ? 'fire' : AB.al >= 0 || AB.fimT > 0 || AB.nc >= 0 || AB.ne >= 0 ? 'muster' : FG.near >= 0 ? 'fire' : M.px > 8.6 && Math.abs(M.py - DECK_B) < 0.4 ? 'anchor' : 'rota'
+      setAnc({ mv: { r: balResumo(), view: BL.view, msg: BL.msg, bad: BL.bad }, rs: { cam: RS.cam, rec: RS.v > 0 && RS.pull === 0, motor: RS.motor, bordo: RS.bordo, ct: RS.ct, view: RS.view, nav: RS.bordo && RS.livre, nos: Math.abs(RS.vel) * 1.944, s: RS.s, alt: alturaAgua(), pino: RS.pino, cinta: RS.cinta, ls: RS.ls, crank: RS.crank, mao: RS.mao, msg: RS.msg, bad: RS.bad, cw: RS.cw > 0.5 }, ab: { al: AB.al, cab: AB.cab, nome: AB.nome, colete: AB.colete, cartao: AB.cartao, num: AB.num, pres: AB.pres, n: AB.est >= 0 ? AB.prs[AB.est] : 0, msg: AB.msg, bad: AB.bad, fim: AB.fimT > 0 ? AB.fim : '', passo: passo(), est: AB.est }, fg: { on: [...FG.on], sel: FG.sel, msg: FG.msg, bad: FG.bad, visor: FG.visor, porta: FG.near >= 0 && FG.aberta[FG.near] }, fm: { open: [...FM.open], sel: FM.sel, msg: FM.msg, bad: FM.bad, hold: FM.hold, near: FM.monNear, yaw: FM.hold >= 0 ? Math.atan2(Math.sin(FM.aim[FM.hold].yaw - FM.base[FM.hold]), Math.cos(FM.aim[FM.hold].yaw - FM.base[FM.hold])) : 0, elev: FM.hold >= 0 ? FM.aim[FM.hold].elev : 0, hit: FM.hold >= 0 && !!FM.hit[FM.hold] }, tx: towHud(), falta: ALVO - A.out, brake: A.brake, stopper: A.stopperT, pin: A.pinT, cable: A.cableT, area: A.area, power: A.power, view: A.view, nq: A.nq, radio: A.radio, fase: ctx === 'anchor' ? ferro().fase : '', out: A.out, msg: A.msg, bad: A.bad, i: A.i, errs: A.errs, done: A.done, ctx, ri: RB.i, rerrs: RB.errs, rdone: RB.done, rmsg: RB.msg, rbad: RB.bad, rcap: RB.cap, rnome: RB.nome, li: LADS[Math.max(0, LD.near)].i, lerrs: LADS[Math.max(0, LD.near)].errs, lout: LADS[Math.max(0, LD.near)].out, lmsg: LADS[Math.max(0, LD.near)].msg, lbad: LADS[Math.max(0, LD.near)].bad, lview: LD.view, lcap: LD.desc >= 0 ? LD.cap : '', ti: TW.i, terrs: TW.errs, tout: TW.out, tmsg: TW.msg, tbad: TW.bad, tview: TW.view, tcap: tug().cap, those: TW.hose, tvalve: TW.valveT > 0,
         nome: !free ? '' : boat ? 'Baleeira nº 2 · guincho e turco' : RB.near ? 'Balsa salva-vidas' : pr?.nome ?? '', keys: boat ? 'E: descida pelo convés (procedimento do MCB) · C: abandono em emergência' : RB.near ? 'teclas 1 a 5: escolha a ação no painel · N: recomeçar a manobra' : pr?.keys ?? '' })
       setLocal(R.step?.cam.frame === 'boat' ? 'Baleeira nº 2' : placeName(M.px, M.py, M.pz)) }, 120)
     return () => clearInterval(id)
@@ -242,10 +253,13 @@ export default function App() {
       if (e.code === 'KeyR' || e.key === 'r' || e.key === 'R') R.home = true
       if (!e.repeat && e.code === 'KeyB') towKey('b', true)
       if (!e.repeat && e.code === 'KeyG') towKey('g', true)
-      if (!e.repeat && (e.code === 'KeyE' || e.key === 'e' || e.key === 'E')) { if (nearBoat.current) keyRef.current.go(1); else if (R.step?.kind === 'free' && rescueE(true)) { /* bote de resgate */ } else if (R.step?.kind === 'free' && FM.hold < 0 && musterE()) { /* rotina do ponto de encontro */ } else if (LD.near >= 0) ladAct(true); else if (TW.near) towAct(1, true); else if (FM.hold >= 0 || FM.monNear >= 0) monHold(); else if (FM.near) foamAct(1); else if (FG.near >= 0) fireAct(1); else act(1, true) }
-      if (!e.repeat && (e.code === 'KeyC' || e.key === 'c' || e.key === 'C')) { if (nearBoat.current) keyRef.current.go(2); else if (R.step?.kind === 'free' && rescueC(true)) { /* velocidade 2 */ } else if (R.step?.kind === 'free' && musterC()) { /* tampa da caixa de coletes */ } else if (LD.desc >= 0) ladUp(); else if (TW.near) towAct(-1, true); else if (FM.near) foamAct(-1); else if (FG.near >= 0) fireAct(-1); else act(-1, true) }
-      if (R.step?.kind === 'free' && !e.repeat && e.code === 'KeyB') rescueB()
-      if (R.step?.kind === 'free' && !e.repeat && e.code === 'KeyM') rescueM()
+      if (!e.repeat && (e.code === 'KeyE' || e.key === 'e' || e.key === 'E')) { if (balE(true)) { /* holding points das baleeiras */ } else if (nearBoat.current) keyRef.current.go(1); else if (R.step?.kind === 'free' && rescueE(true)) { /* bote de resgate */ } else if (R.step?.kind === 'free' && FM.hold < 0 && musterE()) { /* rotina do ponto de encontro */ } else if (LD.near >= 0) ladAct(true); else if (TW.near) towAct(1, true); else if (FM.hold >= 0 || FM.monNear >= 0) monHold(); else if (FM.near) foamAct(1); else if (FG.near >= 0) fireAct(1); else act(1, true) }
+      if (!e.repeat && (e.code === 'KeyC' || e.key === 'c' || e.key === 'C')) { if (balC()) { /* guardar a manivela */ } else if (nearBoat.current) keyRef.current.go(2); else if (R.step?.kind === 'free' && rescueC(true)) { /* velocidade 2 */ } else if (R.step?.kind === 'free' && musterC()) { /* tampa da caixa de coletes */ } else if (LD.desc >= 0) ladUp(); else if (TW.near) towAct(-1, true); else if (FM.near) foamAct(-1); else if (FG.near >= 0) fireAct(-1); else act(-1, true) }
+      if (R.step?.kind === 'free' && !e.repeat && e.code === 'KeyB') { if (!balB()) rescueB() }
+      if (R.step?.kind === 'free' && !e.repeat && e.code === 'KeyX') balX()
+      if (R.step?.kind === 'free' && !e.repeat && e.code === 'KeyG') balG()
+      if (R.step?.kind === 'free' && !e.repeat && e.code === 'KeyM') { if (!balM()) rescueM() }
+      if (R.step?.kind === 'free' && ((BL.est >= 0 && BL.near) || (BL.dentro >= 0 && BL.sent)) && !e.repeat) { if (e.code === 'Space' || e.key === ' ') { BL.pull = 1; e.preventDefault() } if (e.code === 'KeyF') BL.pull = 2 }
       if (R.step?.kind === 'free' && (RS.near || RS.bordo) && !e.repeat) { if (e.code === 'Space' || e.key === ' ') { RS.pull = 1; e.preventDefault() } if (e.code === 'KeyF') RS.pull = 2 }   // punho do cabo de acionamento e manivela
       if (R.step?.kind !== 'hold') return
       if (e.code === 'Space' || e.key === ' ') { M.pull = 1; e.preventDefault() }
@@ -256,8 +270,8 @@ export default function App() {
       if (mv) R.keys[mv] = false
       if (e.key === 'Shift') R.keys.run = false
       if (e.code === 'KeyB') towKey('b', false)
-      if (e.code === 'Space' || e.code === 'KeyF' || e.key === ' ') RS.pull = 0
-      if (e.code === 'KeyE') rescueE(false)
+      if (e.code === 'Space' || e.code === 'KeyF' || e.key === ' ') { RS.pull = 0; BL.pull = 0 }
+      if (e.code === 'KeyE') { rescueE(false); balE(false) }
       if (e.code === 'KeyC') rescueC(false)
       if (e.code === 'KeyE' || e.key === 'e' || e.key === 'E') { act(1, false); towAct(1, false); ladAct(false) }
       if (e.code === 'KeyC' || e.key === 'c' || e.key === 'C') { act(-1, false); towAct(-1, false) }
@@ -291,7 +305,10 @@ export default function App() {
   useEffect(() => {
     const isLocked = () => document.pointerLockElement === viewRef.current
     const change = () => { setLocked(isLocked()); if (!isLocked()) M.pull = 0 }
-    const move = (e: MouseEvent) => { if (!isLocked()) return; R.look.yaw += e.movementX * 0.0024; R.look.pitch -= e.movementY * 0.0024 }
+    const move = (e: MouseEvent) => { if (!isLocked()) return; R.look.yaw += e.movementX * 0.0024 / ZOOM.z; R.look.pitch -= e.movementY * 0.0024 / ZOOM.z }      // com zoom a mira anda mais devagar
+    // scroll do mouse: aproxima o que esta no centro da vista (a mira), ate o zoom maximo; scroll para tras volta
+    const roda = (e: WheelEvent) => { if ((e.target as HTMLElement)?.tagName !== 'CANVAS' && !isLocked()) return; ZOOM.alvo = Math.min(ZOOM.max, Math.max(1, ZOOM.alvo * (e.deltaY < 0 ? 1.3 : 1 / 1.3))) }
+    window.addEventListener('wheel', roda, { passive: true })
     const down = (e: MouseEvent) => { if (isLocked() && R.step?.kind === 'hold') M.pull = e.button === 2 ? 2 : 1
       if (isLocked() && e.button === 0 && ((FG.near >= 0 && FG.aberta[FG.near]) || musterPick())) PICK.req = [0, 0] }      // armario aberto: clique na peca sob a mira
     const up = () => { if (isLocked()) M.pull = 0 }
@@ -299,6 +316,7 @@ export default function App() {
     document.addEventListener('pointerlockchange', change); document.addEventListener('mousemove', move)
     document.addEventListener('mousedown', down); document.addEventListener('mouseup', up); document.addEventListener('contextmenu', menu)
     return () => {
+      window.removeEventListener('wheel', roda)
       document.removeEventListener('pointerlockchange', change); document.removeEventListener('mousemove', move)
       document.removeEventListener('mousedown', down); document.removeEventListener('mouseup', up); document.removeEventListener('contextmenu', menu)
     }
@@ -337,7 +355,7 @@ export default function App() {
   // faixa do topo, etiquetas de estado e aviso da manobra em curso
   const livre = phase === 'free', ctx = anc.ctx
   const precisa = !livre || ctx === 'raft' || ctx === 'boat'          // perguntas e escolhas: o painel nao pode ficar escondido
-  const temPainel = precisa || (ctx !== 'rota' && ctx !== 'foam' && ctx !== 'fire' && ctx !== 'monitor' && ctx !== 'muster' && ctx !== 'rescue')                          // andando pelo navio, fora de uma manobra, nao ha painel
+  const temPainel = precisa || (ctx !== 'rota' && ctx !== 'foam' && ctx !== 'fire' && ctx !== 'monitor' && ctx !== 'muster' && ctx !== 'rescue' && ctx !== 'crank')                          // andando pelo navio, fora de uma manobra, nao ha painel
   const mostra = precisa || (painel && !limpa && temPainel)
   const man = !livre ? { t: NOME[mode].split(':')[0], i: idx, n: steps.length, fim: false, feito: step?.title ?? '' }
     : ctx === 'anchor' ? { t: 'Guincho de âncora', i: anc.i, n: PASSOS.length, fim: anc.done, feito: anc.i ? PASSOS[anc.i - 1].t : '' }
@@ -345,6 +363,7 @@ export default function App() {
     : ctx === 'ladder' ? { t: 'Escada quebra-peito', i: anc.li, n: PASSOS_ESC.length, fim: anc.li >= PASSOS_ESC.length, feito: anc.li ? PASSOS_ESC[anc.li - 1] : '' }
     : ctx === 'muster' && anc.ab.al >= 0 ? { t: `Ponto de encontro · ${ALARMES[anc.ab.al].n}`, i: anc.ab.passo, n: PASSOS_PE.length, fim: anc.ab.passo >= PASSOS_PE.length, feito: anc.ab.passo ? PASSOS_PE[anc.ab.passo - 1] : '' }
     : ctx === 'rescue' ? { t: 'Bote de resgate', i: 0, n: 0, fim: false, feito: '' }
+    : ctx === 'crank' ? { t: `Baleeira nº ${anc.mv.r?.n ?? ''}`, i: 0, n: 0, fim: false, feito: '' }
     : ctx === 'raft' ? { t: anc.rnome || 'Balsa salva-vidas', i: anc.ri, n: PASSOS_BALSA.length, fim: anc.rdone, feito: '' }
     : null
   type Chip = { l: string; v: string; k?: 'ok' | 'at' | 'bad' }
@@ -377,6 +396,21 @@ export default function App() {
         { l: 'Água', v: anc.fm.open[i] ? 'aberta' : 'fechada', k: anc.fm.open[i] ? 'at' as const : 'ok' as const },
         ...(anc.fm.hold >= 0 ? [{ l: 'Giro', v: `${Math.abs(g(anc.fm.yaw))}° ${anc.fm.yaw > 0.01 ? 'à esquerda' : anc.fm.yaw < -0.01 ? 'à direita' : 'no centro'}` }, { l: 'Elevação', v: `${g(anc.fm.elev)}°` },
           { l: 'Jato', v: !anc.fm.open[i] ? 'sem água' : anc.fm.hit ? 'sobre o helideck' : 'fora do helideck', k: anc.fm.open[i] ? (anc.fm.hit ? 'ok' as const : 'bad' as const) : undefined }] : [])] as Chip[] })()
+  : ctx === 'crank' && anc.mv.r ? (() => { const r = anc.mv.r, pin = (k: number, m: boolean): Chip => ({ l: '', v: m ? 'na mão' : k ? 'nos 3 olhais (manutenção)' : 'no suporte', k: k ? 'at' : 'ok' })
+    if (r.dentro) return [
+      { l: 'Colete', v: 'vestido', k: 'ok' }, { l: 'Posição', v: r.sent ? 'sentado no posto do timoneiro' : 'de pé, no corredor' },
+      { l: 'Motor', v: r.motor ? 'funcionando' : 'parado', k: r.motor ? 'ok' : undefined }, { l: 'Gato de proa', v: r.hF ? 'conectado' : 'aberto', k: r.hF ? 'ok' : 'at' }, { l: 'Gato de popa', v: r.hA ? 'conectado' : 'aberto', k: r.hA ? 'ok' : 'at' },
+      { l: 'Baleeira', v: r.livre ? `navegando · ${r.nos.toFixed(1)} nós` : r.afloat ? 'na água, presa aos cabos' : r.est ? 'estivada' : `${r.alt.toFixed(1)} m acima da água`, k: r.est ? 'ok' : 'at' },
+    ] as Chip[]
+    return [
+      { l: 'Colete salva-vidas', v: ['na caixa', 'na caixa', 'na mão', 'vestido'][r.colete], k: r.colete === 3 ? 'ok' : 'bad' },
+      { ...pin(r.pinF, r.mao === 'pinF'), l: 'Pino de vante' }, { ...pin(r.pinA, r.mao === 'pinA'), l: 'Pino de ré' },
+      { l: 'Trapa de vante', v: r.lashF ? 'passada' : 'solta', k: r.lashF ? undefined : 'at' }, { l: 'Trapa de ré', v: r.lashA ? 'passada' : 'solta', k: r.lashA ? undefined : 'at' },
+      { l: 'Sistema hidráulico', v: r.bomb >= 6 ? 'pressurizado' : `${r.bomb} de 6 bombadas`, k: r.bomb >= 6 ? 'ok' : undefined },
+      { l: 'Manivela', v: r.crank === 2 ? 'encaixada no motor' : r.mao === 'manivela' ? 'na mão' : 'no suporte', k: r.crank === 2 ? 'at' : undefined },
+      { l: 'Turco', v: r.swing <= 0 ? 'no batente' : r.swing >= 1 ? 'rebatido para fora' : r.swing <= 0.115 ? 'no fim de curso (15 cm)' : 'rebatendo', k: r.swing <= 0 ? 'ok' : 'at' },
+      { l: 'Baleeira', v: r.afloat ? 'na água' : r.est ? 'estivada' : `${r.alt.toFixed(1)} m acima da água`, k: r.est ? 'ok' : 'at' },
+    ] as Chip[] })()
   : ctx === 'rescue' ? [
     { l: 'Colete de trabalho', v: ['na caixa', 'na mão', 'vestido, aberto', '1 de 5 tirantes', '2 de 5 tirantes', '3 de 5 tirantes (faltam os de perna)', '4 de 5 tirantes (falta a perna direita)', 'vestido e fechado'][anc.rs.ct], k: anc.rs.ct === 7 ? 'ok' : undefined },
     ...(anc.rs.bordo ? [{ l: 'Motor do bote', v: ['parado', 'partindo', 'funcionando'][anc.rs.motor], k: anc.rs.motor === 2 ? 'ok' as const : 'at' as const }] : []),
@@ -396,7 +430,7 @@ export default function App() {
     { l: 'Escada arriada', v: `${anc.lout.toFixed(1)} de ${LEN.toFixed(1)} m` }, { l: 'Erros', v: String(anc.lerrs), k: anc.lerrs ? 'bad' : undefined },
   ] : ctx === 'raft' ? [{ l: 'Erros', v: String(anc.rerrs), k: anc.rerrs ? 'bad' : undefined }] : []
   const av = !livre || mostra ? null : ctx === 'anchor' ? { t: [anc.radio, anc.msg, anc.done ? `Manobra concluída com ${anc.errs} erro(s). N recomeça.` : ''].filter(Boolean).join(' · '), bad: anc.bad }
-    : ctx === 'foam' || ctx === 'monitor' ? { t: anc.fm.msg, bad: anc.fm.bad } : ctx === 'rescue' ? { t: anc.rs.msg, bad: anc.rs.bad } : ctx === 'muster' ? { t: anc.ab.fim || anc.ab.msg, bad: anc.ab.bad } : ctx === 'fire' ? { t: anc.fg.msg, bad: anc.fg.bad } : ctx === 'tow' ? { t: anc.tmsg, bad: anc.tbad } : ctx === 'ladder' ? { t: anc.lmsg, bad: anc.lbad } : null
+    : ctx === 'foam' || ctx === 'monitor' ? { t: anc.fm.msg, bad: anc.fm.bad } : ctx === 'rescue' ? { t: anc.rs.msg, bad: anc.rs.bad } : ctx === 'crank' ? { t: anc.mv.msg, bad: anc.mv.bad } : ctx === 'muster' ? { t: anc.ab.fim || anc.ab.msg, bad: anc.ab.bad } : ctx === 'fire' ? { t: anc.fg.msg, bad: anc.fg.bad } : ctx === 'tow' ? { t: anc.tmsg, bad: anc.tbad } : ctx === 'ladder' ? { t: anc.lmsg, bad: anc.lbad } : null
   const avT = av?.t ?? '', avBad = !!av?.bad
   // aviso de passo certo some sozinho; o de passo errado fica ate o proximo
   useEffect(() => { setAviso(true); if (!avT || avBad) return; const id = setTimeout(() => setAviso(false), 8000); return () => clearTimeout(id) }, [avT, avBad])
@@ -406,6 +440,7 @@ export default function App() {
     if (ctx === 'fire') { resetFire(); setRec(Date.now()); return }
     if (ctx === 'muster') { resetMuster(); setRec(Date.now()); return }
     if (ctx === 'rescue') { resetRescue(); setRec(Date.now()); return }
+    if (ctx === 'crank') { resetBaleeiras(BL.est); setRec(Date.now()); return }
     if (ctx === 'raft' || RB.near) resetRack(); else if (ctx === 'ladder' || LD.near >= 0) resetLadder(); else if (ctx === 'tow' || TW.near) resetTow(); else if (ctx === 'anchor') resetAnchor(); else return
     setGesture('idle'); setRec(Date.now())
   }
@@ -558,8 +593,8 @@ export default function App() {
               <>
                 <h2>{step.instr}</h2>
                 <div className="pulls">
-                  <button className={`pull ${hud.pull === 1 ? 'on' : ''}`} {...hold(1)}>PUXADA LEVE<small>segure · Espaço{locked ? ' ou botão esquerdo' : ''}</small></button>
-                  <button className={`pull strong ${hud.pull === 2 ? 'on' : ''}`} {...hold(2)}>PUXADA FORTE<small>segure · F{locked ? ' ou botão direito' : ''}</small></button>
+                  <button className={`pull ${hud.pull === 1 ? 'on' : ''}`} {...hold(1)}>{step.goal === 'up' ? 'SUBIR · botão verde' : step.goal === 'crank' ? 'GIRAR A MANIVELA' : step.goal === 'lashF' || step.goal === 'lashA' ? 'PUXAR O TRIÂNGULO' : 'PUXADA LEVE'}<small>segure · Espaço{locked ? ' ou botão esquerdo' : ''}</small></button>
+                  {(step.goal === 'swing' || step.goal === 'water' || !step.goal) && <button className={`pull strong ${hud.pull === 2 ? 'on' : ''}`} {...hold(2)}>PUXADA FORTE<small>segure · F{locked ? ' ou botão direito' : ''}</small></button>}
                 </div>
                 {warn && <div className="msg bad">{warn}</div>}
                 <div className="foot"><span className="src">Fonte: {step.src}</span></div>
@@ -572,6 +607,7 @@ export default function App() {
           {anc.rcap && <div className="corte"><b>Balsa salva-vidas</b><span>{anc.rcap}</span></div>}
           {anc.tview > 0 && <div className="corte"><b>{VISTAS_REB[anc.tview]}</b><span>{anc.tview === 1 ? 'O cabo passa pela buzina e o soquete da ponta desce por fora do costado, até perto da água.' : anc.tview === 2 ? 'O cabo, acomodado no tambor, sai por cima, passa por dentro do cabeço e segue para a buzina. No fim do cabo, o batente topa no cabeço.' : anc.tcap || 'Depois que o batente topa no cabeço, o AHTS vem buscar o soquete.'} V troca a câmera.</span></div>}
           {anc.lcap && <div className="corte"><b>Escada quebra-peito e balsa</b><span>{anc.lcap}</span></div>}
+          {anc.mv.view > 0 && <div className="corte"><b>{VISTAS_BAL[anc.mv.view]}</b><span>{['', 'O pino atravessa na vertical os 3 olhais da lateral da torre: o do meio é da parte fixa e os de fora são do braço móvel. Fora deles, fica pendurado no suporte.', 'O triângulo amarelo abre o gato de escape: o gancho sai do olhal soldado no verdugo e a trapa cai, presa só ao braço do turco.', 'Cada bombada carrega o acumulador. A alavanca vai ficando dura: sistema rígido, pressurizado.', 'O cabo levanta o contrapeso e o freio do tambor abre.', 'Com o freio aberto, o braço do turco rebate e leva a baleeira para fora do costado.', anc.mv.r?.afloat ? 'A baleeira tocou a água.' : `Baleeira a ${(anc.mv.r?.alt ?? 0).toFixed(1)} m da água.`, 'Com o botão verde SUBIR apertado, o motor elétrico iça a baleeira e para sozinho no fim de curso.', 'A manivela, girada no sentido horário, vence os últimos 15 cm até o batente.'][anc.mv.view]}</span></div>}
           {anc.rs.view > 0 && <div className="corte"><b>{VISTAS_BOTE[anc.rs.view]}</b><span>{anc.rs.view === 5 ? 'Mova o mouse para girar em volta do bote. W e S: câmbio · A e D: volante · V: voltar ao posto do timoneiro.' : anc.rs.view === 1 ? 'O cabo de acionamento sobe pela roldana e levanta o contrapeso: o freio do tambor abre.' : anc.rs.view === 4 ? 'O MCB mantém o botão verde apertado: o motor elétrico recolhe o bote enquanto o dedo estiver no botão.' : anc.rs.rec ? (anc.rs.view === 2 ? 'O motor elétrico recolhe o turco até o limit switch atuar, a cerca de 15 cm do batente.' : `O bote sobe: ${anc.rs.alt.toFixed(1)} m acima da água.`) : anc.rs.view === 2 ? 'Com o freio aberto, o turco rebate para fora e leva o bote para sobre a água.' : anc.rs.alt < 0.05 ? 'O bote tocou a água: alivie a puxada.' : `O bote desce: ${anc.rs.alt.toFixed(1)} m até a água. Mantenha a puxada forte até ele tocar a água.`}</span></div>}
           {anc.lview > 0 && <div className="corte"><b>Escada quebra-peito no costado</b><span>Presa em cima pelas duas manilhas, a escada desce encostada no costado até perto da água. V volta ao executante.</span></div>}
           {anc.view > 0 && <div className="corte"><b>{VISTAS[anc.view]}</b><span>{VISTA_TXT[anc.view]} V troca a câmera.</span></div>}

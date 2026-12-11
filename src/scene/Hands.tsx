@@ -1,3 +1,4 @@
+import { BL } from '../sim/baleeiras'
 import { BP } from '../sim/dims'
 import { useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -8,7 +9,7 @@ import { T as TW } from '../sim/tow'
 import { L as LD } from '../sim/ladder'
 import { B as RB } from '../sim/raft'
 import { RS } from '../sim/rescue'
-import { M, R, pose, type Grip, G2 } from '../sim/state'
+import { M, R, pose, type Grip, G2, ZOOM } from '../sim/state'
 import { G as FG } from '../sim/fire'
 import { Box, Cyl } from './util'
 
@@ -37,7 +38,7 @@ function target(s: number, t: number): HP {
     }
     case 'pump': { const o = Math.sin(t * 7); return { p: [s > 0 ? 0.07 : -0.09, -0.15 + 0.07 * o, -0.6 + (s > 0 ? 0 : 0.09)], r: [0.3 - 0.25 * o, 0, s * -1.2], curl: 1 } }
     case 'both': { const o = Math.sin(t * 5 + (s > 0 ? 0 : 1.6)); return { p: [s * 0.1, -0.08 + 0.02 * o, -0.62 + 0.03 * o], r: [0.15, s * 0.3, s * -0.5], curl: 0.85 } }
-    case 'pull': return { p: [s * 0.04, -0.2 - (s > 0 ? 0 : 0.05), -0.52 + (s > 0 ? 0 : 0.12) + k * 0.16], r: [0.35, 0, s * -1.35], curl: 1 }
+    case 'pull': return { p: [s * 0.04, -0.2 - (s > 0 ? 0 : 0.05) + k * 0.13, -0.52 + (s > 0 ? 0 : 0.12)], r: [0.35, 0, s * -1.35], curl: 1 }      // o triangulo e puxado para cima (Gilney, 11/12/2026)
     case 'plt': {         // lanca-retinida: mao direita atras, no gatilho; mao esquerda a frente, com o polegar no botao preto; a esquerda vai a valvula preta
       const kick = TW.trig * 0.07
       // mao direita: palma apoiada em cima do tubo vermelho do punho; os quatro dedos abracam o gatilho, por baixo, e o apertam
@@ -224,11 +225,11 @@ export function Hands() {
   const plt = useRef<THREE.Group>(null!), pjm = useRef<THREE.Group>(null!), knob = useRef<THREE.Group>(null!), trg = useRef<THREE.Group>(null!), btn = useRef<THREE.Group>(null!)
   const { camera } = useThree()
   useFrame(() => {
-    rig.current.visible = !RS.fora && !RS.view && !A.view && !TW.view && !LD.view && LD.desc < 0 && !RB.ext && M.tpK < 0.5
+    rig.current.visible = !RS.fora && !RS.view && !BL.view && !A.view && !TW.view && !LD.view && LD.desc < 0 && !RB.ext && M.tpK < 0.5 && ZOOM.z < 1.15      // com zoom as maos saem da frente
     rig.current.position.copy(camera.position); rig.current.quaternion.copy(camera.quaternion)
     const w = wire.current
     w.visible = M.gesture === 'pull'
-    if (w.visible) w.position.set(0, -0.3, -1.52 + M.pullK * 0.16)
+    if (w.visible) w.position.set(0, -0.3 + M.pullK * 0.13, -1.52)
     // lanca-retinida em punho: recua no disparo; o projetil some do tubo ate recarregar
     plt.current.visible = TW.plt
     if (TW.plt) { plt.current.position.set(DEV.p[0], DEV.p[1], DEV.p[2] + TW.trig * 0.07); plt.current.rotation.set(DEV.r[0] + TW.trig * 0.1, DEV.r[1], DEV.r[2]); pjm.current.visible = TW.loaded && !TW.pj.on; knob.current.rotation.x = -TW.pvA * 2.2; trg.current.rotation.x = -0.3 + TW.trig * 0.3; btn.current.position.z = -0.317 + (TW.safe ? 0.012 : 0) }

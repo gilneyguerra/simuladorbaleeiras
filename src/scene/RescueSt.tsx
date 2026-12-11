@@ -7,6 +7,7 @@ import { CAMB, PI_, RS, VOL, bote, manopla, naAgua, poliaInt, poseBote, punho } 
 import { M } from '../sim/state'
 import { Box, Cyl, RailSeg } from './util'
 import { Stinger, STG } from './Rescue'
+import { modelo } from './modelos'
 
 // Estacao do bote de resgate no Deck A (Gilney, 10/12/2026, 15 fotos de bordo e um video). O bote fica estivado sobre calcos,
 // DENTRO do navio, com a proa a vante; o turco SA 3,5 (SWL 3,5 t) de braco unico tem o pino de giro junto ao piso, do lado
@@ -18,11 +19,6 @@ const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), UP = new THREE.Vector3
 const A = DECK_A, WHITE = '#ecebe6', YEL = '#f2c20a', TREAD = '#2f6b4a', GREY = '#8c9094'
 function tela(w: number, h: number, fn: (g: CanvasRenderingContext2D) => void) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d')!); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t }
 const txt = (w: number, h: number, bg: string, cor: string, linhas: string[], px: number) => tela(w, h, g => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = cor; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${px}px Arial, Helvetica, sans-serif`; linhas.forEach((l, i) => g.fillText(l, w / 2, (h * (i + 0.5)) / linhas.length + 2, w - 8)) })
-/** Barra entre dois pontos do plano yz (referencial do braco). */
-function Viga({ a, b, w, t, c = WHITE }: { a: [number, number]; b: [number, number]; w: number; t: number; c?: string }) {
-  const dy = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dy, dz)
-  return <group position={[0, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2]} rotation={[Math.atan2(dz, dy), 0, 0]}><Box s={[w, L, t]} p={[0, 0, 0]} c={c} /></group>
-}
 /** Cabo fino entre dois pontos. */
 function Fio({ a, b, r = 0.004, c = '#6f6658' }: { a: [number, number, number]; b: [number, number, number]; r?: number; c?: string }) {
   const { p, q, L } = useMemo(() => { const A3 = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A3), L = d.length(); return { p: A3.addScaledVector(d, 0.5), q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), L } }, [a, b])
@@ -40,13 +36,21 @@ export function RescueStation() {
     cabo: txt(256, 96, '#f4f4f0', '#111', ['CABO DE', 'ACIONAMENTO', 'DO BOTE'], 26), bot: tela(128, 300, g => { g.fillStyle = '#7d8478'; g.fillRect(0, 0, 128, 300); g.fillStyle = '#f4f4f0'; g.fillRect(10, 8, 108, 22); g.fillRect(10, 128, 108, 20); g.fillRect(10, 206, 108, 20); g.fillStyle = '#111'; g.font = '700 10px Arial'; g.textAlign = 'center'; g.fillText('PARADA DE EMERGÊNCIA', 64, 23); g.font = '700 13px Arial'; g.fillText('VELOCIDADE 1', 64, 143); g.fillText('VELOCIDADE 2', 64, 221)
       g.fillStyle = '#d5342c'; g.beginPath(); g.arc(64, 80, 38, 0, 7); g.fill(); g.fillStyle = '#3fa34f'; g.beginPath(); g.arc(64, 176, 20, 0, 7); g.fill(); g.beginPath(); g.arc(64, 256, 20, 0, 7); g.fill() }),
     swl: txt(256, 64, '#ecebe6', '#111', ['SWL 3.5 T'], 44) }), [])
+  // turco SA 3,5 e guincho W50RS: modelos CAD (tools/cad/bote_resgate.py; desenhos 64659, NB5715, NB5719). No guincho o eixo do
+  // tambor e atravessado, o bloco do freio fica para fora e a ponta amarela do motor (manivela) para dentro, de frente para quem opera
+  const mod = useMemo(() => {
+    const t = modelo('sa35'), w = modelo('w50')
+    t.raiz.position.set(RSC.px, RSC.py, RSC.pz); w.raiz.position.set(RSC.winch[0], A, RSC.winch[1])
+    return { turco: t.raiz, braco: t.no('BRACO'), guincho: w.raiz, cw: w.no('CONTRAPESO'), tambor: w.no('TAMBOR') }
+  }, [])
   const arm = useRef<THREE.Group>(null!), boat = useRef<THREE.Group>(null!), wire = useRef<THREE.Mesh>(null!), pino = useRef<THREE.Group>(null!), cinta = useRef<THREE.Group>(null!)
   const espuma = useRef<THREE.Mesh>(null!), resp = useRef<THREE.Group>(null!)
   const btn = useRef<THREE.Mesh>(null!), fum = useRef<THREE.Group>(null!), volante = useRef<THREE.Group>(null!), cambio = useRef<THREE.Group>(null!)
-  const esteira = useRef<THREE.Mesh>(null!), anel = useRef<THREE.Mesh>(null!), man = useRef<THREE.Group>(null!), fio = useRef<THREE.Mesh>(null!), guard = useRef<THREE.Group>(null!), tampa = useRef<THREE.Group>(null!), tri = useRef<THREE.Group>(null!), cw = useRef<THREE.Group>(null!), crank = useRef<THREE.Group>(null!), led = useRef<THREE.Mesh>(null!)
+  const esteira = useRef<THREE.Mesh>(null!), anel = useRef<THREE.Mesh>(null!), man = useRef<THREE.Group>(null!), fio = useRef<THREE.Mesh>(null!), guard = useRef<THREE.Group>(null!), tampa = useRef<THREE.Group>(null!), tri = useRef<THREE.Group>(null!), crank = useRef<THREE.Group>(null!), led = useRef<THREE.Mesh>(null!)
   useFrame(() => {
     const b = bote()
-    arm.current.rotation.x = RS.s * RSC.ang
+    arm.current.rotation.x = RS.s * RSC.ang; mod.braco.rotation.x = RS.s * RSC.ang
+    mod.tambor.rotation.y = -RS.drop * 3.2
     const q = poseBote(); boat.current.position.set(q[0], q[1], q[2]); boat.current.rotation.order = 'YZX'; boat.current.rotation.set(RS.livre ? RS.bal + RS.balx : 0, -q[3], RS.livre ? RS.arf : 0)
     { const k = RS.livre ? RS.spl : 0, kv = Math.min(1, Math.abs(RS.vel) / 9)      // respingo no casco e espuma na linha d'agua
       espuma.current.visible = RS.livre; (espuma.current.material as THREE.MeshBasicMaterial).opacity = 0.22 + 0.45 * k
@@ -73,7 +77,7 @@ export function RescueStation() {
       fio.current.position.copy(v1).addScaledVector(d, 0.5); fio.current.scale.y = L; fio.current.quaternion.setFromUnitVectors(UP, d.normalize()) }
     cinta.current.position.y = RSC.ky + STG.sheer + 0.14
     anel.current.visible = !RS.livre && naAgua(); if (anel.current.visible) { const k = 1 + ((M.time * 0.5) % 1) * 1.6; anel.current.position.set(bx, WATER_Y + 0.06, b.z); anel.current.scale.set(k, k, k); (anel.current.material as THREE.MeshBasicMaterial).opacity = 0.6 * (2.6 - k) / 1.6 }
-    cw.current.rotation.z = -RS.cw * 0.55
+    mod.cw.rotation.x = -RS.cw * 0.55      // o cabo de acionamento levanta o braco do contrapeso (eixo atravessado no CAD: x)
     crank.current.visible = RS.crank; if (RS.girando) crank.current.rotation.z = -M.time * 5      // sentido HORARIO para quem opera, de frente para a ponta do eixo (Gilney, 10/12/2026); a cena e espelhada em z
     guard.current.visible = !RS.crank && !RS.mao
     ;(led.current.material as THREE.MeshStandardMaterial).emissive.set(RS.ls ? '#c8201c' : '#000000')
@@ -127,27 +131,14 @@ export function RescueStation() {
         <mesh position={[0, 0.115, 0]} rotation={[0, Math.PI / 2, 0]}><torusGeometry args={[0.018, 0.005, 6, 10]} /><meshStandardMaterial color="#c9ccd0" metalness={0.6} roughness={0.4} /></mesh>
       </group>
       <mesh ref={fio} userData={{ dyn: true }}><cylinderGeometry args={[0.004, 0.004, 1, 5]} /><meshStandardMaterial color="#6f6658" /></mesh>
-      {/* turco: sapata com os olhais, pino amarelo de trava e o braco, que gira em torno do pino de giro */}
-      <Box s={[0.9, 0.08, 0.9]} p={[RSC.px, A + 0.04, RSC.pz]} c={GREY} />
-      {[-0.2, 0.2].map(dx => <Box key={dx} s={[0.05, 0.75, 0.55]} p={[RSC.px + dx, A + 0.42, RSC.pz]} c={WHITE} />)}
-      <Cyl r={0.05} h={0.5} p={[RSC.px, RSC.py, RSC.pz]} rot={[0, 0, Math.PI / 2]} c="#5a5f64" seg={10} />
+      {/* turco SA 3,5 (modelo CAD): fundacao com o pino de giro e o braco em cotovelo, com as roldanas do cabo de acionamento */}
+      <primitive object={mod.turco} />
       <group ref={pino} position={[RSC.px, RSC.py + 0.2, RSC.pz - 0.16]} userData={{ dyn: true }}>
         <Cyl r={0.025} h={0.62} p={[0, 0, 0]} rot={[0, 0, Math.PI / 2]} c={YEL} seg={10} /><Cyl r={0.045} h={0.05} p={[-0.32, 0, 0]} rot={[0, 0, Math.PI / 2]} c={YEL} seg={10} />
         <mesh position={[0.3, -0.05, 0]} rotation={[0, Math.PI / 2, 0]}><torusGeometry args={[0.04, 0.006, 6, 12]} /><meshStandardMaterial color="#c9ccd0" metalness={0.6} roughness={0.4} /></mesh>
       </group>
       <group ref={arm} position={[RSC.px, RSC.py, RSC.pz]} userData={{ dyn: true }}>
-        {/* braco em cotovelo (desenho 64659): trecho de baixo quase a prumo e o de cima inclinado ate a cabeca, com a polia */}
-        {/* correcao de Gilney (10/12/2026): a defensa preta do bote e o batente e encosta POR FORA do turco, sem atravessa-lo. O trecho
-            de baixo do braco sobe inclinado para dentro do navio ate o cotovelo, e o bote estivado encosta a defensa na sapata de
-            batente. PROVISORIO: a forma exata do braco e da sapata (o desenho 64659 nao foi relido para isto). */}
-        <Viga a={[0, 0]} b={[2.05, -0.75]} w={0.3} t={0.36} />
-        <Viga a={[1.9, -0.75]} b={[RSC.hy + 0.1, RSC.hz + 0.05]} w={0.3} t={0.36} />
-        <Box s={[0.34, 0.36, 0.05]} p={[0, 1.36, -0.5 + 0.19]} r={[0.35, 0, 0]} c="#6a7077" />
-        <Box s={[0.36, 0.5, 0.5]} p={[0, RSC.hy, RSC.hz]} c={WHITE} />
-        <Cyl r={0.2} h={0.1} p={[0.21, RSC.hy, RSC.hz]} rot={[0, 0, Math.PI / 2]} c="#3e444a" />
-        <Cyl r={0.17} h={0.09} p={[0.19, 0.55, -0.2]} rot={[0, 0, Math.PI / 2]} c="#3e444a" />
-        {/* ramal interno do cabo de acionamento: roldanas na cabeca e no pe do braco, com o cabo entre elas */}
-        <Roldana p={[RI.x, RI.hy, RI.hz]} /><Roldana p={[RI.x, RI.by, RI.bz]} />
+        {/* ramal interno do cabo de acionamento entre as roldanas da cabeca e do pe do braco (as roldanas estao no modelo) */}
         <Fio a={[RI.x, RI.hy, RI.hz]} b={[RI.x, 2.0, -0.92]} /><Fio a={[RI.x, 2.0, -0.92]} b={[RI.x, RI.by, RI.bz]} />
         <mesh position={[-0.153, 2.86, 0.15]} rotation={[-0.82, -Math.PI / 2, 0]} scale={[-1, 1, 1]}><planeGeometry args={[0.7, 0.18]} /><meshBasicMaterial map={T.swl} side={THREE.DoubleSide} /></mesh>
       </group>
@@ -158,37 +149,22 @@ export function RescueStation() {
           onde sobe ao contrapeso; nao ha cabo atravessado por fora. A boca de entrada e uma derivacao do proprio tubo. */}
       <Cyl r={0.03} h={0.16} p={[RSC.px + RI.x, A + 0.04, RSC.pz - 0.55]} rot={[0, 0, Math.PI / 2]} c="#d9d9d4" seg={10} />
       <Cyl r={0.034} h={0.03} p={[RSC.px + RI.x - 0.08, A + 0.04, RSC.pz - 0.55]} rot={[0, 0, Math.PI / 2]} c="#9aa0a5" seg={10} />
-      <group position={[wx + 0.36, A + 0.07, wz - 0.5]} rotation={[0, Math.PI / 2, 0]}><Roldana p={[0, 0, 0]} /></group>
-      <Fio a={[wx + 0.36, A + 0.07, wz - 0.5]} b={[wx + 0.36, A + 0.98, wz - 0.36]} />
+      {/* no guincho o cabo sai do tubo na roldana do pe do bloco do freio (lado de fora) e sobe ao braco do contrapeso */}
+      <Fio a={[wx - 0.28, A + 0.12, wz + 0.86]} b={[wx - 0.2, A + 1.18, wz + 0.88]} />
       {/* cabo de queda, da cabeca do turco ao gato do bote */}
       <mesh ref={wire} userData={{ dyn: true }}><cylinderGeometry args={[0.012, 0.012, 1, 6]} /><meshStandardMaterial color="#2b2f33" roughness={0.6} /></mesh>
 
-      {/* guincho, a vante: base, tambor com a protecao laranja, caixa de engrenagens, freio e motor eletrico em cima */}
-      <Box s={[1.4, 0.12, 1.2]} p={[wx, A + 0.06, wz]} c={GREY} />
-      <Cyl r={0.4} h={0.8} p={[wx - 0.2, A + 0.58, wz]} rot={[0, 0, Math.PI / 2]} c={WHITE} seg={22} />
-      {[-0.62, 0.22].map(dx => <Cyl key={dx} r={0.46} h={0.05} p={[wx + dx, A + 0.58, wz]} rot={[0, 0, Math.PI / 2]} c={WHITE} seg={22} />)}
-      <mesh position={[wx - 0.2, A + 0.6, wz]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.5, 0.5, 0.78, 24, 1, true, Math.PI * 0.55, Math.PI * 1.05]} /><meshStandardMaterial color="#e0661a" roughness={0.7} side={THREE.DoubleSide} /></mesh>
-      <mesh position={[wx - 0.2, A + 0.78, wz - 0.515]} scale={[-1, 1, 1]} rotation={[0.25, Math.PI, 0]}><planeGeometry args={[0.46, 0.29]} /><meshBasicMaterial map={T.perigo} side={THREE.DoubleSide} /></mesh>
-      <Box s={[0.5, 1.4, 0.62]} p={[wx + 0.48, A + 0.82, wz]} c={WHITE} /><Box s={[0.56, 0.04, 0.68]} p={[wx + 0.48, A + 1.54, wz]} c={WHITE} />
-      <Box s={[0.42, 1.25, 0.4]} p={[wx + 0.5, A + 0.74, wz + 0.52]} c={WHITE} />
-      {/* motor eletrico: eixo atravessado, com a ponta (amarela, onde entra a manivela) voltada para DENTRO do navio, de frente para
-          quem opera (correcao de Gilney, 10/12/2026, com video) */}
-      <Cyl r={0.17} h={0.62} p={[wx + 0.05, A + 1.45, wz + 0.05]} rot={[Math.PI / 2, 0, 0]} c={WHITE} seg={16} />
-      {[-0.2, -0.1, 0, 0.1, 0.2].map(dz => <Cyl key={dz} r={0.19} h={0.03} p={[wx + 0.05, A + 1.45, wz + 0.05 + dz]} rot={[Math.PI / 2, 0, 0]} c="#dedcd5" seg={16} />)}
-      <Box s={[0.3, 0.14, 0.5]} p={[wx + 0.1, A + 1.22, wz + 0.05]} c={WHITE} />
-      <Cyl r={0.06} h={0.3} p={[wx + 0.05, A + 1.45, wz - 0.41]} rot={[Math.PI / 2, 0, 0]} c={WHITE} seg={10} /><Cyl r={0.065} h={0.05} p={[wx + 0.05, A + 1.45, wz - 0.58]} rot={[Math.PI / 2, 0, 0]} c={YEL} seg={10} />
-      {/* suporte da manivela, no pe do guincho, e a manivela guardada nele */}
-      <Box s={[0.05, 0.3, 0.05]} p={[wx - 0.55, A + 0.75, wz - 0.62]} c={WHITE} />
-      <group ref={guard} position={[wx - 0.55, A + 0.92, wz - 0.66]} userData={{ dyn: true }}>
+      {/* guincho W50RS (modelo CAD), a vante do turco: tambor atravessado com a protecao laranja, bloco do freio para fora,
+          motor em cima com a ponta amarela (manivela) para dentro, de frente para quem opera (correcao de Gilney, 10/12/2026) */}
+      <primitive object={mod.guincho} />
+      <mesh position={[wx, A + 0.62, wz - 0.3]} rotation={[-0.35, Math.PI, 0]}><planeGeometry args={[0.46, 0.29]} /><meshBasicMaterial map={T.perigo} side={THREE.DoubleSide} /></mesh>
+      {/* manivela guardada no suporte do guincho */}
+      <group ref={guard} position={[wx - 0.3, A + 0.92, wz - 0.8]} userData={{ dyn: true }}>
         <Cyl r={0.018} h={0.3} p={[0, -0.15, 0]} c="#3e444a" seg={8} /><Cyl r={0.022} h={0.18} p={[0, -0.3, -0.08]} rot={[Math.PI / 2, 0, 0]} c="#1b1d20" seg={8} /><Cyl r={0.026} h={0.06} p={[0, 0, 0.02]} rot={[Math.PI / 2, 0, 0]} c="#3e444a" seg={8} />
       </group>
-      <mesh ref={led} position={[wx + 0.48, A + 1.6, wz - 0.2]}><cylinderGeometry args={[0.04, 0.04, 0.06, 10]} /><meshStandardMaterial color="#3a3f45" /></mesh>
-      {/* alavanca do contrapeso do freio: o cabo de acionamento a levanta */}
-      <group ref={cw} position={[wx + 0.48, A + 1.02, wz - 0.34]} userData={{ dyn: true }}>
-        <Box s={[0.85, 0.07, 0.03]} p={[-0.3, 0, 0]} c={WHITE} /><Cyl r={0.11} h={0.09} p={[-0.74, 0, 0]} rot={[Math.PI / 2, 0, 0]} c={WHITE} seg={16} />
-      </group>
-      {/* manivela encaixada na ponta do motor */}
-      <group ref={crank} position={[wx + 0.05, A + 1.45, wz - 0.63]} userData={{ dyn: true }} visible={false}>
+      <mesh ref={led} position={[wx - 0.2, A + 1.27, wz + 0.56]}><cylinderGeometry args={[0.035, 0.035, 0.06, 10]} /><meshStandardMaterial color="#3a3f45" /></mesh>
+      {/* manivela encaixada na ponta amarela do eixo do motor */}
+      <group ref={crank} position={[wx, A + 0.9, wz - 0.7]} userData={{ dyn: true }} visible={false}>
         <Cyl r={0.018} h={0.3} p={[0, 0.15, 0]} c="#3e444a" seg={8} /><Cyl r={0.022} h={0.18} p={[0, 0.3, -0.08]} rot={[Math.PI / 2, 0, 0]} c="#1b1d20" seg={8} />
       </group>
       {[[wx - 0.8, wz - 0.85], [wx + 0.85, wz - 0.85]].map(([x, z]) => <Cyl key={x} r={0.03} h={1.0} p={[x, A + 0.5, z]} c="#c0201c" seg={8} />)}
@@ -203,9 +179,10 @@ export function RescueStation() {
       </group>
       <Cyl r={0.022} h={0.06} p={[mx - 0.05, A + 0.05, mzz + 0.25]} rot={[0, 0, Math.PI / 2]} c="#1b1d20" seg={10} />
       <Cyl r={0.02} h={Math.abs(mzz + 0.25 - (zPlat + 0.1))} p={[mx + 0.08, A + 0.03, (mzz + 0.25 + zPlat + 0.1) / 2]} rot={[Math.PI / 2, 0, 0]} c="#d9d9d4" seg={8} />
-      <Cyl r={0.02} h={Math.abs(mx + 0.08 - (wx + 0.3))} p={[(mx + 0.08 + wx + 0.3) / 2, A + 0.03, zPlat + 0.1]} rot={[0, 0, Math.PI / 2]} c="#d9d9d4" seg={8} />
-      <Cyl r={0.02} h={Math.abs(wz - 0.5 - (zPlat + 0.1))} p={[wx + 0.3, A + 0.03, (wz - 0.5 + zPlat + 0.1) / 2]} rot={[Math.PI / 2, 0, 0]} c="#d9d9d4" seg={8} />
-      <Cyl r={0.003} h={0.95} p={[wx + 0.3, A + 0.5, wz - 0.36]} c="#6f6658" seg={5} />
+      {/* tubo do piso: ao longo da plataforma, contorna o guincho por vante e chega a roldana do pe do bloco do freio */}
+      <Cyl r={0.02} h={Math.abs(mx + 0.08 - (wx + 0.55))} p={[(mx + 0.08 + wx + 0.55) / 2, A + 0.03, zPlat + 0.1]} rot={[0, 0, Math.PI / 2]} c="#d9d9d4" seg={8} />
+      <Cyl r={0.02} h={Math.abs(wz + 0.86 - (zPlat + 0.1))} p={[wx + 0.55, A + 0.03, (wz + 0.86 + zPlat + 0.1) / 2]} rot={[Math.PI / 2, 0, 0]} c="#d9d9d4" seg={8} />
+      <Cyl r={0.02} h={0.8} p={[wx + 0.15, A + 0.03, wz + 0.86]} rot={[0, 0, Math.PI / 2]} c="#d9d9d4" seg={8} />
       <mesh position={[mx - 0.035, A + 1.1, mzz + 0.55]} rotation={[0, -Math.PI / 2, 0]} scale={[-1, 1, 1]}><planeGeometry args={[0.22, 0.08]} /><meshBasicMaterial map={T.cabo} side={THREE.DoubleSide} /></mesh>
       <group position={[mx - 0.03, A + 0.74, mzz - 0.35]}>
         <Box s={[0.14, 0.42, 0.22]} p={[0, 0, 0]} c={YEL} />

@@ -7,6 +7,9 @@ import { LADX, lz } from './ladder'
 import { PLT, TOW } from './tow'
 import { EST, ativas } from './muster'
 import { RSC } from './nav'
+import { DAVIT, W80 } from './dims'
+import { ARM, EB, PUNHO, W as WB } from './baleeiras'
+const TXB = DAVIT.towerX
 import { RS } from './rescue'
 
 export interface Foto { k: string; leg: string; src: string }
@@ -64,7 +67,14 @@ export const EQUIP: Equip[] = [
     { k: sb ? 'balsasBE' : 'balsasBB', leg: `A escada quebra-peito de ${sb ? 'boreste' : 'bombordo'} fica dobrada debaixo da lona laranja, ao lado do berço das balsas.`, src: T7 },
     ...(sb ? [{ k: 'balsasBE2', leg: 'A lona da escada e o berço das balsas, vistos do ponto de reunião.', src: T7 }] : []),
     { k: 'ladref', leg: 'Escada de embarque (quebra-peito): cabos de sisal, degraus de madeira e travessões. Imagem de catálogo, de referência: não é foto de bordo.', src: 'Imagem de referência enviada por Gilney em 07/12/2026' }] })),
-  { id: 'boat', nome: 'Baleeira nº 2 · guincho e turco', deck: 0, c: [BOAT_HP[0], BOAT_HP[1] + 1.7], r: 0.95, h: 1.5, tag: 1.8, hl: true, fotos: [{ k: 'bal2', leg: 'Baleeira nº 2 no turco (Schat-Harding, 90 pessoas), com a escada e a plataforma de embarque.', src: T7 }] },
+  // holding points das quatro baleeiras (sim/baleeiras.ts): pinos, trapas, bomba, cabo de acionamento externo, botoeira e manivela
+  ...EB.flatMap((q): Equip[] => { const e = (id: string, nome: string, p: [number, number, number], r: number, h: number): Equip => { const w = WB(q, p); return { id: `b${q.n}-${id}`, nome: `Baleeira nº ${q.n}: ${nome}`, deck: 0, c: [w[0], w[2]], r, h, tag: h + 0.3, hl: true, fotos: [] } }
+    return [e('pinF', 'pino de segurança do turco de vante', [TXB + 0.2, 0, -2.74], 0.4, 2.0), e('pinA', 'pino de segurança do turco de ré', [-(TXB + 0.2), 0, -2.74], 0.4, 2.0),
+      e('trapF', 'trapa lateral de vante (triângulo amarelo)', [TXB - 1.3, 0, -2.87], 0.35, 2.2), e('trapA', 'trapa lateral de ré (triângulo amarelo)', [-(TXB - 1.3), 0, -2.87], 0.35, 2.2),
+      e('bomba', 'bomba manual do sistema hidráulico', [W80.x - 0.5, 0, W80.z + 0.3], 0.4, 1.5), e('maniv', 'manivela e adaptador amarelo do motor do guincho', [W80.x + 0.2, 0, W80.z - 0.5], 0.6, 1.3),
+      e('punho', 'cabo de acionamento externo (triângulo vermelho)', [PUNHO[0], 0, PUNHO[2] - 0.1], 0.35, 1.3), e('bot', 'armário da botoeira de içamento', [ARM[0], 0, ARM[2] + 0.2], 0.45, 1.6),
+      e('colete', 'caixa de coletes salva-vidas', [0.75, 0, -4.42], 0.75, 1.0), e('escot', 'escotilha lateral de acesso, interior e posto do timoneiro', [0.35, 0, -3.0], 0.5, 4.6),
+      e('patF', 'patamar amarelo da trapa de vante', [TXB - 1.3, 0, -3.9], 0.3, 0.5), e('patA', 'patamar amarelo da trapa de ré', [-(TXB - 1.3), 0, -3.3], 0.3, 0.5)] }),
   // sem simulacao propria ainda: so a foto
   { id: 'boat4', nome: 'Baleeira nº 4', deck: 0, c: [B4_X - 3.3, BOAT_HP[1] + 1.7], r: 0.95, h: 1.5, tag: 1.8, hl: false, fotos: [{ k: 'bal4', leg: 'Baleeira nº 4 no turco, com a escada, a plataforma de embarque e a caixa de coletes.', src: T7 }] },
   { id: 'boat1', nome: 'Baleeira nº 1', deck: 0, c: [-3.3, mz(BOAT_HP[1] + 1.7)], r: 0.95, h: 1.5, tag: 1.8, hl: false, fotos: [{ k: 'bal1', leg: 'Baleeira nº 1 no turco, a boreste, com a escada e a plataforma de embarque e o guincho.', src: T7 }] },

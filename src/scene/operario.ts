@@ -4,6 +4,7 @@
 // espaço de cor das texturas, a pose sentada (operarioSenta) e a junção de malhas (operarioCompacta).
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { pecasTripulante } from './modelos'
 
 const OPK = {};
 const T_ROSTO_F = () => OPK.rostoF;
@@ -20,7 +21,7 @@ function opLoft(S, N = 22) {   // S: [y, rx, rz, cz = 0] em y crescente. θ = 0 
 }
 function opKit() {   // geometrias, texturas e materiais: montados uma vez e usados pelos três operadores
   if (OPK.ok) return OPK; let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  const tex = (w, h, fn) => { const c = document.createElement("canvas"); c.width = w; c.height = h; fn(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const tex = (w, h, fn) => { const c = document.createElement("canvas"); c.width = w; c.height = h; fn(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return t; };
   const VM = "#b3231c", pano = (g, w, h, cor = VM) => { g.fillStyle = cor; g.fillRect(0, 0, w, h); for (let i = 0; i < w * h / 28; i++) { g.fillStyle = rnd() < .55 ? "rgba(0,0,0,.07)" : "rgba(255,170,150,.06)"; g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 4); }
     for (let i = 0; i < 14; i++) { const x = rnd() * w; const gr = g.createLinearGradient(x - 9, 0, x + 9, 0); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(.5, "rgba(60,0,0,.10)"); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(x - 9, 0, 18, h); } };   // dobras do tecido
   const sujo = (g, x, y, r, a = .35) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, "rgba(28,20,16," + a + ")"); gr.addColorStop(1, "rgba(28,20,16,0)"); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); };
@@ -89,79 +90,78 @@ function opKit() {   // geometrias, texturas e materiais: montados uma vez e usa
     g.strokeStyle = "rgba(90,50,35,.26)"; g.lineWidth = 1; [0, 5].forEach(d => { g.beginPath(); g.moveTo(232, YF(.074) + d); g.quadraticCurveTo(256, YF(.074) + d - 1.5, 280, YF(.074) + d); g.stroke(); });   // rugas da testa
     if (!fem) { sujo(g, 262, YF(.06), 10, .14); } });
   T.rosto = fazRosto(false); T.rostoF = fazRosto(true);
-  const ML = (map, extra) => new THREE.MeshLambertMaterial(Object.assign({map}, extra || {})), MC = c => new THREE.MeshLambertMaterial({color: c}), MP = (c, s) => new THREE.MeshPhongMaterial({color: c, shininess: s, specular: 0x666666});
-  OPK.m = {tronco: ML(T.tronco), pano: ML(T.pano), pano2: ML(T.pano, {side: THREE.DoubleSide}), coxa: ML(T.coxa), canela: ML(T.canela), antebr: ML(T.antebr), luva: ML(T.luva), rosto: ML(T.rosto), pele: MC(0xc98f6c), nariz: MC(0xc38a67), cabelo: MC(0x2a1a12), elast: MC(0xb5201a), bota: MP(0x232323, 25), sola: MC(0x0e0e0e),
-    cap: Object.assign(MP(0xf4f5f6, 90), {side: THREE.DoubleSide}), concha: MP(0x9ea3a7, 70), preto: MC(0x151515), verm: MC(0xb5201a), fio: MC(0x2a2c2e), bolso: MC(0x9a1c16)};
-  const sph = (r, a = 16, b = 12) => new THREE.SphereGeometry(r, a, b);
-  OPK.g = {
-    tronco: opLoft([[-.05, .15, .108], [0, .184, .126], [.08, .162, .118], [.18, .166, .122, .006], [.30, .182, .128, .01], [.42, .192, .126, .006], [.50, .186, .112], [.545, .128, .09], [.57, .068, .064]], 28),
-    coxa: opLoft([[-.44, .074, .078], [-.30, .083, .088], [-.12, .093, .1], [0, .088, .098], [.05, .058, .07]]),
-    canela: opLoft([[-.42, .074, .08, .006], [-.36, .071, .076, .003], [-.2, .068, .073, -.006], [-.06, .072, .076], [0, .076, .08, .004], [.03, .07, .074]]),
-    braco: opLoft([[-.3, .049, .051], [-.16, .055, .058], [-.04, .062, .064], [.03, .048, .05]], 16),
-    antebr: opLoft([[-.25, .04, .042], [-.13, .047, .05], [-.02, .051, .053], [.02, .045, .047]], 16),
-    cano: opLoft([[-.272, .043, .04], [-.25, .046, .048], [-.2, .05, .052], [-.12, .057, .059], [-.105, .06, .062], [-.1, .05, .052]], 16),
-    cabeca: opLoft([[-.115, .034, .04, .022], [-.094, .06, .074, .014], [-.062, .072, .088, .009], [-.02, .078, .095, .004], [.022, .08, .098], [.052, .08, .098], [.086, .074, .092], [.114, .052, .066], [.128, .02, .026]], 28),
-    pescoco: new THREE.CylinderGeometry(.05, .056, .1, 16),
-    gola: new THREE.CylinderGeometry(.072, .1, .065, 20, 1, true, .42, Math.PI * 2 - .84),
-    capacete: new THREE.LatheGeometry([[.001, .158], [.045, .153], [.08, .137], [.103, .11], [.114, .08], [.118, .05], [.134, .042], [.136, .036], [.116, .04]].map(p => new THREE.Vector2(p[0], p[1])), 36),
-    pala: new THREE.CylinderGeometry(.092, .092, .007, 28, 1, false, -Math.PI / 2, Math.PI),
-    nerv: [new THREE.TorusGeometry(.117, .007, 6, 28, Math.PI), new THREE.TorusGeometry(.109, .006, 6, 28, Math.PI)],
-    concha: sph(.05, 18, 12), almof: new THREE.TorusGeometry(.036, .015, 8, 20), friso: new THREE.TorusGeometry(.046, .0035, 6, 24), fio: new THREE.CylinderGeometry(.0035, .0035, .075, 6), garra: new THREE.BoxGeometry(.016, .04, .034), pino: new THREE.CylinderGeometry(.009, .009, .01, 10),
-    nariz: sph(.016), narizL: opLoft([[-.033, .0085, .004, -.004], [-.0285, .013, .0105, -.001], [-.0215, .0125, .0148, .001], [-.011, .0092, .0105, 0], [.0, .0075, .0068, -.001], [.011, .0062, .003, -.003]], 14), orelha: sph(.022, 10, 8), ombro: sph(.06), palma: sph(.045), f1: new THREE.CapsuleGeometry(.0105, .028, 3, 8), f2: new THREE.CapsuleGeometry(.0095, .022, 3, 8),
-    sola: opLoft([[-.08, .05, .138, .044], [-.062, .055, .146, .044], [-.052, .053, .142, .044]], 20), bico: sph(.05), cano_b: opLoft([[-.06, .05, .062, -.004], [.0, .047, .056], [.05, .045, .052]], 14),
-    bolsoL: new THREE.BoxGeometry(.03, .15, .13), abaL: new THREE.BoxGeometry(.036, .045, .136)};
+  // mapa de normais a partir de um desenho de alturas (tons de cinza), para a trama do tecido e o grao do couro
+  const normais = (w, h, fn, forca) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); fn(g, w, h); const a = g.getImageData(0, 0, w, h), o = g.createImageData(w, h), H = (x, y) => a.data[(((y + h) % h) * w + ((x + w) % w)) * 4] / 255;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const dx = (H(x + 1, y) - H(x - 1, y)) * forca, dy = (H(x, y + 1) - H(x, y - 1)) * forca, l = Math.hypot(dx, dy, 1), i = (y * w + x) * 4; o.data[i] = (-dx / l * .5 + .5) * 255; o.data[i + 1] = (dy / l * .5 + .5) * 255; o.data[i + 2] = (1 / l * .5 + .5) * 255; o.data[i + 3] = 255; }
+    g.putImageData(o, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
+  const N_TEC = normais(128, 128, (g, w, h) => { g.fillStyle = "#808080"; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = 128 + 46 * Math.sin((x + y) * Math.PI / 4) * Math.sin((x - y) * Math.PI / 8) + (rnd() - .5) * 50; g.fillStyle = "rgb(" + v + "," + v + "," + v + ")"; g.fillRect(x, y, 1, 1); } }, 1.6);   // sarja
+  const N_COURO = normais(128, 128, (g, w, h) => { g.fillStyle = "#808080"; g.fillRect(0, 0, w, h); for (let i = 0; i < 1500; i++) { const v = 80 + rnd() * 110, r = 1 + rnd() * 3.5; g.fillStyle = "rgba(" + v + "," + v + "," + v + ",.6)"; g.beginPath(); g.arc(rnd() * w, rnd() * h, r, 0, 7); g.fill(); } }, 2.2);
+  const nm = (t, ru, rv) => { const q = t.clone(); q.repeat.set(ru, rv); q.needsUpdate = true; return q; };
+  // materiais: tecido fosco com a trama em relevo, pele, couro das luvas e das botas, plastico do capacete e dos abafadores
+  const PANO = (map, ru, rv, extra) => new THREE.MeshStandardMaterial(Object.assign({map, roughness: .9, metalness: 0, normalMap: nm(N_TEC, ru, rv), normalScale: new THREE.Vector2(.55, .55)}, extra || {}));
+  const MC = (c, r = .85) => new THREE.MeshStandardMaterial({color: c, roughness: r, metalness: 0});
+  OPK.m = {tronco: PANO(T.tronco, 11, 7), pano: PANO(T.pano, 4, 4), coxa: PANO(T.coxa, 6, 5.5), canela: PANO(T.canela, 4.6, 5), antebr: PANO(T.antebr, 3.2, 3),
+    luva: new THREE.MeshStandardMaterial({map: T.luva, roughness: .82, normalMap: nm(N_COURO, 2, 2), normalScale: new THREE.Vector2(.7, .7)}),
+    rosto: new THREE.MeshStandardMaterial({map: T.rosto, roughness: .62}), pele: MC(0xc98f6c, .62), cabelo: MC(0x2a1a12, .7), elast: MC(0xb5201a), gola: MC(0xa8211a, .9),
+    bota: MC(0x1d1d1e, .42), sola: MC(0x0e0e0e, .9), cap: MC(0xf4f5f6, .28), concha: MC(0x9ea3a7, .35), preto: MC(0x151515, .8), verm: MC(0xb5201a, .8), fio: MC(0x2a2c2e, .5), bolso: MC(0x9a1c16, .9)};
+  OPK.g = [false, true].map(leve => opGeos(pecasTripulante(leve), false));
+  OPK.gf = [false, true].map(leve => opGeos(pecasTripulante(leve), true));
   OPK.rostoF = T.rostoF; OPK.ok = true; return OPK;
 }
 /* Variante feminina (pedido do Gilney, 07/12/2026): mesma roupa e EPI; ombros mais estreitos, cintura marcada, busto, quadril mais largo,
    braços e pernas mais finos, 7 % mais baixa, cabelo comprido preso em rabo de cavalo, rosto sem barba, sobrancelhas finas, cílios e lábios marcados. */
 function opKitF() {
-  const K = opKit(); if (K.f) return K.f; const e = (S, k) => S.map(([y, rx, rz, cz = 0]) => [y, rx * k, rz * k, cz]);
-  const g = Object.assign({}, K.g, {
-    tronco: opLoft([[-.05, .156, .112], [0, .192, .13], [.07, .174, .12], [.17, .136, .1, .004], [.25, .146, .106, .012], [.32, .16, .122, .028], [.385, .164, .124, .028], [.44, .166, .108, .01], [.50, .162, .1], [.545, .112, .082], [.57, .06, .058]], 28),
-    coxa: opLoft([[-.44, .064, .068], [-.30, .076, .081], [-.12, .095, .099], [0, .093, .1], [.05, .06, .07]]),
-    canela: opLoft([[-.42, .064, .068, .006], [-.36, .06, .064, .003], [-.24, .063, .071, -.01], [-.08, .062, .066], [0, .066, .07, .004], [.03, .06, .064]]),
-    braco: opLoft(e([[-.3, .049, .051], [-.16, .055, .058], [-.04, .062, .064], [.03, .048, .05]], .84), 16),
-    antebr: opLoft(e([[-.25, .04, .042], [-.13, .047, .05], [-.02, .051, .053], [.02, .045, .047]], .86), 16),
-    cano: opLoft(e([[-.272, .043, .04], [-.25, .046, .048], [-.2, .05, .052], [-.12, .057, .059], [-.105, .06, .062], [-.1, .05, .052]], .88), 16),
-    ombro: new THREE.SphereGeometry(.051, 16, 12),
-    rabo: opLoft([[-.3, .008, .008, -.012], [-.24, .024, .02, -.006], [-.14, .032, .027], [-.04, .03, .028], [0, .022, .022]], 12)});
-  return K.f = {g, m: Object.assign({}, K.m, {rosto: new THREE.MeshLambertMaterial({map: T_ROSTO_F()})})};
+  const K = opKit(); if (K.f) return K.f;
+  return K.f = {g: K.gf, m: Object.assign({}, K.m, {rosto: Object.assign(K.m.rosto.clone(), {map: T_ROSTO_F()})})};
 }
-export function operarioMonta(o, fem = false) {
+/** Espelha uma peca em x (lado esquerdo), mantendo as faces viradas para fora. */
+function opEspelha(g0) {
+  const g = g0.clone(); g.scale(-1, 1, 1);
+  if (g.index) { const a = g.index.array; for (let i = 0; i < a.length; i += 3) { const t = a[i]; a[i] = a[i + 1]; a[i + 1] = t; } }
+  else Object.values(g.attributes).forEach(at => { const n = at.itemSize, a = at.array; for (let i = 0; i < at.count; i += 3) for (let k = 0; k < n; k++) { const t = a[i * n + k]; a[i * n + k] = a[(i + 1) * n + k]; a[(i + 1) * n + k] = t; } });
+  return g;
+}
+/** Geometrias do boneco a partir das pecas do modelo CAD (src/modelos/tripulante*.glb). A mulher usa tronco, coxas e cabeca proprios e
+    bracos, canelas e luvas afinados. */
+function opGeos(P, fem) {
+  const e = (g, k) => { const q = g.clone(); q.scale(k, 1, k); return q; }, s = fem ? "F_" : "M_";
+  const abaf = ["ABAFADOR_CONCHA", "ABAFADOR_ALMOFADA", "ABAFADOR_FRISO", "ABAFADOR_HASTE"].map(n => P[n]);
+  return {
+    tronco: P[s + "TRONCO"], coxa: P[s + "COXA"], cabeca: P[s + "CABECA"], pescoco: fem ? e(P.PESCOCO, .9) : P.PESCOCO, gola: P.GOLA,
+    canela: fem ? e(P.CANELA, .9) : P.CANELA, braco: fem ? e(P.BRACO, .84) : P.BRACO, antebr: fem ? e(P.ANTEBRACO, .86) : P.ANTEBRACO, cano: fem ? e(P.PUNHO_DA_LUVA, .88) : P.PUNHO_DA_LUVA,
+    palma: P.PALMA, f1: P.DEDO_1, f2: P.DEDO_2, p1: P.POLEGAR_1, p2: P.POLEGAR_2,
+    botaCano: P.BOTA_CANO, botaSola: P.BOTA_SOLA, botaBiq: P.BOTA_BIQUEIRA, capacete: P.CAPACETE, abaf: [abaf.map(g => g && opEspelha(g)), abaf],
+    orelha: new THREE.SphereGeometry(.022, 10, 8), bolsoL: P.BOLSO_DA_COXA, abaL: P.ABA_DO_BOLSO,
+    rabo: opLoft([[-.3, .008, .008, -.012], [-.24, .024, .02, -.006], [-.14, .032, .027], [-.04, .03, .028], [0, .022, .022]], 12)};
+}
+export function operarioMonta(o, fem = false, leve = false) {   // leve: grade com menos triangulos, para os grupos
   const ud = {}, pick = [];
-  const K = fem ? opKitF() : opKit(), G = K.g, M = K.m, XO = fem ? .166 : .188, J = o.userData.J = {amp: 0, fase: 0, perna: [], braco: [], dedos: []};
+  const K = fem ? opKitF() : opKit(), G = K.g[leve ? 1 : 0], M = K.m, XO = fem ? .166 : .188, J = o.userData.J = {amp: 0, fase: 0, perna: [], braco: [], dedos: []};
   const grp = (pai, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); pai.add(g); return g; };
   const m = (geo, mat, pai, x = 0, y = 0, z = 0, pk = false) => { const k = new THREE.Mesh(geo, mat); k.position.set(x, y, z); k.userData = ud; pai.add(k); if (pk) pick.push(k); return k; };
   [-1, 1].forEach(sx => {                                                             // pernas: quadril → joelho → tornozelo
     const quad = grp(o, sx * .088, .9, 0), joel = grp(quad, 0, -.42, 0), torn = grp(joel, 0, -.40, 0);
     m(G.coxa, M.coxa, quad, 0, 0, 0, true); m(G.bolsoL, M.bolso, quad, sx * .082, -.2, 0); m(G.abaL, M.verm, quad, sx * .083, -.135, 0);
     m(G.canela, M.canela, joel, 0, 0, 0, true);
-    m(G.cano_b, M.bota, torn); m(G.sola, M.sola, torn); const b = m(G.bico, M.bota, torn, 0, -.036, .075); b.scale.set(1.06, .78, 1.75); const c = m(G.bico, M.bota, torn, 0, -.03, -.03); c.scale.set(1, .85, 1.2);
+    m(G.botaCano, M.bota, torn); m(G.botaSola, M.sola, torn); m(G.botaBiq, M.bota, torn);   // bota: cano, sola e biqueira
     J.perna.push({quad, joel, torn}); });
   const P = J.P = grp(o, 0, .9, 0);                                                    // tronco, braços e cabeça (inclinam juntos)
-  m(G.tronco, M.tronco, P, 0, 0, 0, true); m(G.pescoco, M.pele, P, 0, .59, .004); m(G.gola, M.pano2, P, 0, .555, 0);
-  [-1, 1].forEach(sx => { const l = m(new THREE.BoxGeometry(.06, .012, .075), M.verm, P, sx * .05, .545, .09); l.rotation.set(.55, sx * -.5, sx * .25); });   // lapelas da gola
-  const H = J.H = grp(P, 0, .705, .006);                                               // cabeça
+  m(G.tronco, M.tronco, P, 0, 0, 0, true); m(G.pescoco, M.pele, P, 0, .59, .004); m(G.gola, M.gola, P);   // a gola traz as lapelas
+  const H = J.H = grp(P, 0, .705, .006);                                               // cabeça: o rosto tem o relevo do modelo (nariz, órbitas, lábios, queixo)
   m(G.cabeca, M.rosto, H, 0, 0, 0, true);
   if (fem) { o.scale.setScalar(.93); const rb = m(G.rabo, M.cabelo, H, 0, -.03, -.092); rb.rotation.x = .2; m(new THREE.TorusGeometry(.024, .008, 6, 14), M.elast, H, 0, -.034, -.094).rotation.x = Math.PI / 2 + .2; }   // rabo de cavalo, com elástico
-  m(G.narizL, M.nariz, H, 0, 0, .0835);                                               // nariz: uma superfície só, do dorso (entre os olhos) à ponta, afinando para cima (ajuste de 07/12/2026)
-  [-1, 1].forEach(sx => m(G.nariz, M.nariz, H, sx * .0118, -.0265, .0868).scale.set(.42, .36, .52));   // asas
-  [-1, 1].forEach(sx => m(G.orelha, M.pele, H, sx * .08, 0, -.006).scale.set(.45, 1, .7));
-  const cq = grp(H, 0, .024, -.004); cq.scale.set(1, 1, 1.12);                         // capacete
-  m(G.capacete, M.cap, cq); const pl = m(G.pala, M.cap, cq, 0, .037, .085); pl.scale.set(1.25, 1, .62); pl.rotation.x = .1;
-  const n0 = m(G.nerv[0], M.cap, cq, 0, .045, 0); n0.rotation.y = Math.PI / 2; n0.scale.y = .97;
-  [-1, 1].forEach(sx => { const n = m(G.nerv[1], M.cap, cq, sx * .042, .045, 0); n.rotation.y = Math.PI / 2; n.scale.y = .97; });
-  [-1, 1].forEach(sx => {                                                             // abafadores de ouvido presos ao capacete
-    m(G.concha, M.concha, H, sx * .112, -.012, -.004).scale.set(.48, 1.18, .98); const a = m(G.almof, M.preto, H, sx * .09, -.012, -.004); a.rotation.y = Math.PI / 2; a.scale.set(1, 1.18, 1);
-    const fr = m(G.friso, M.verm, H, sx * .098, -.012, -.004); fr.rotation.y = Math.PI / 2; fr.scale.set(1, 1.18, 1);
-    m(G.pino, M.fio, H, sx * .137, -.012, -.004).rotation.z = Math.PI / 2; m(G.garra, M.fio, H, sx * .124, .08, -.004);
-    [-.014, .014].forEach(dz => { const f = m(G.fio, M.fio, H, sx * .131, .04, -.004 + dz); f.rotation.z = sx * .12; }); });
+  [-1, 1].forEach(sx => m(G.orelha, M.pele, H, sx * .078, 0, -.006).scale.set(.45, 1, .7));
+  const cq = grp(H, 0, .024, -.004); cq.scale.set(1, 1, 1.12);                         // capacete: casco, aba, pala, nervuras e encaixes em uma peça
+  m(G.capacete, M.cap, cq);
+  [-1, 1].forEach(sx => { const A = G.abaf[sx < 0 ? 0 : 1];                            // abafadores de ouvido presos ao capacete
+    [M.concha, M.preto, M.verm, M.fio].forEach((mt, i) => { if (A[i]) m(A[i], mt, H); }); });   // a grade leve não tem o friso
+  const DK = [.86, .97, 1.04, .98];                                                    // comprimento dos dedos, do mínimo ao indicador
   J.braco = [-1, 1].map(sx => {                                                        // braços: ombro → cotovelo → mão com dedos
     const omb = grp(P, sx * XO, .468, 0), cot = grp(omb, 0, -.29, 0), mao = grp(cot, 0, -.265, 0);
-    m(G.ombro, M.pano, omb); m(G.braco, M.pano, omb, 0, 0, 0, true); m(G.antebr, M.antebr, cot); m(G.cano, M.luva, cot);
-    m(G.palma, M.luva, mao, 0, -.045, .004).scale.set(.5, 1.15, .95);
-    const ded = [-.03, -.01, .01, .03].map((dz, i) => { const a = grp(mao, 0, -.088 - (i === 0 ? .004 : 0), dz + .004), b = grp(a, 0, -.046, 0); m(G.f1, M.luva, a, 0, -.022, 0); m(G.f2, M.luva, b, 0, -.019, 0); return [a, b]; });
-    const pg = grp(mao, sx * -.012, -.03, .042); pg.rotation.x = .9; m(G.f1, M.luva, pg, 0, -.022, 0).scale.set(1.2, 1, 1.2); m(G.f2, M.luva, grp(pg, 0, -.044, 0), 0, -.018, 0).scale.set(1.15, 1, 1.15);   // polegar
+    m(G.braco, M.pano, omb, 0, 0, 0, true); m(G.antebr, M.antebr, cot); m(G.cano, M.luva, cot);
+    m(G.palma, M.luva, mao);
+    const ded = [-.03, -.01, .01, .03].map((dz, i) => { const a = grp(mao, 0, -.088 - (i === 0 ? .004 : 0), dz + .004), b = grp(a, 0, -.046 * DK[i], 0); m(G.f1, M.luva, a).scale.set(1, DK[i], 1); m(G.f2, M.luva, b).scale.set(1, DK[i], 1); return [a, b]; });
+    const pg = grp(mao, sx * -.012, -.03, .042); pg.rotation.x = .9; m(G.p1, M.luva, pg); m(G.p2, M.luva, grp(pg, 0, -.044, 0));   // polegar
     return {sx, omb, cot, mao, ded}; });
   o.userData.bracos = J.braco.map(b => b.omb); operarioPose(o, 0);
 }

@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "visor": "vite --open /tools/modelos/visor/",
+    "cad": "cad server start",
+    "bonecos": "vite --open /tools/avatar/"
   },
   "dependencies": {
     "@react-three/fiber": "^8.17.10",

@@ -1,3 +1,4 @@
+import { pecasDaEscada } from './modelos'
 import { RescueStation } from './RescueSt'
 import { useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
@@ -7,7 +8,7 @@ import { M } from '../sim/state'
 import { WATER_Y } from '../sim/dims'
 import * as THREE from 'three'
 import { Box, Cyl, RailSeg } from './util'
-import { MK, bolaB, UP, LAT_Z, XFB, BEAM, BOAT_ST, CARTS, DECK_A, DECK_B, RISE, ST, XAFT, XC, XLANE, XS, ZE, ZR_IN, mz } from '../sim/nav'
+import { B4_X, MK, bolaB, UP, LAT_Z, XFB, BEAM, BOAT_ST, CARTS, DECK_A, DECK_B, RISE, ST, XAFT, XC, XLANE, XS, ZE, ZR_IN, mz } from '../sim/nav'
 
 // Rota de fuga das baleeiras ate a estacao da balsa (Deck B) e a do bote de resgate (Deck A).
 // Disposicao: gravacoes do tour Matterport do Laguna Star (dez/2026); ver sim/nav.ts. Medidas PROVISORIAS.
@@ -294,50 +295,77 @@ export function RaftRack({ x, sb }: { x: number; sb?: boolean }) {
   )
 }
 
-/** Escada quebra-peito de um bordo (sim/ladder.ts): pilha dobrada sob a lona laranja, duas manilhas na borda e,
- *  arriada, os degraus pendurados no costado ate perto da agua. Referencial local do bordo. */
+/** Escada quebra-peito de um bordo (sim/ladder.ts), com as pecas do modelo CAD (src/modelos/escada-quebra-peito.glb):
+ *  sob a lona laranja fica ENROLADA (degraus empilhados em tres fiadas, com as voltas de cabo nas pontas e os travessoes
+ *  atravessados); arriada, cada degrau sai do alto da pilha, passa pela borda e fica pendurado no costado, com os dois cabos
+ *  torcidos de cada lado, os calcos amarrados, os 4 degraus de borracha embaixo e um travessao a cada 9 degraus.
+ *  Referencial local do bordo. */
 export function Ladder({ sb }: { sb?: boolean }) {
-  const l = LADS[sb ? 1 : 0], N = Math.round(LEN / 0.31)
-  const tarp = useRef<THREE.Group>(null!), pile = useRef<THREE.Mesh>(null!), steps = useRef<THREE.InstancedMesh>(null!), ropes = useRef<THREE.Group>(null!)
-  const o = useMemo(() => new THREE.Object3D(), []), wood = useMemo(() => new THREE.Color('#b9853f'), []), rubber = useMemo(() => new THREE.Color('#1c1c1e'), [])
+  const l = LADS[sb ? 1 : 0], N = Math.round(LEN / 0.31), P = useMemo(() => pecasDaEscada(), [])
+  const tarp = useRef<THREE.Group>(null!)
+  const im = { deg: useRef<THREE.InstancedMesh>(null!), bor: useRef<THREE.InstancedMesh>(null!), tra: useRef<THREE.InstancedMesh>(null!), cal: useRef<THREE.InstancedMesh>(null!), cab: useRef<THREE.InstancedMesh>(null!), alc: useRef<THREE.InstancedMesh>(null!) }
+  const o = useMemo(() => new THREE.Object3D(), []), cor = useMemo(() => new THREE.Color(), [])
   const last = useRef(-1)
   const ZS = 0.13, YE = B - 0.02                               // prumo da escada no costado e altura da borda
+  const NADA = useMemo(() => new THREE.Matrix4().makeScale(0, 0, 0), [])
+  const largo = (j: number) => j >= 4 && (j - 4) % 9 === 0
   useFrame(() => {
     tarp.current.visible = l.tarp < 0.98; tarp.current.position.set(LADX + l.tarp * 0.9, B + l.tarp * 0.5, LADZ - l.tarp * 0.9); tarp.current.rotation.z = -l.tarp * 0.7
-    const left = 1 - l.out / LEN; pile.current.visible = left > 0.02; pile.current.scale.y = Math.max(0.02, left); pile.current.position.y = B + 0.06 + 0.3 * left
-    ropes.current.visible = l.out > 0.05; ropes.current.scale.y = Math.max(0.01, l.out); ropes.current.position.y = YE
     if (last.current === l.out) return
+    const primeira = last.current < 0
     last.current = l.out
-    for (let j = 0; j < N; j++) {                              // j = 0 e o degrau de baixo, o primeiro a descer
-      const d = l.out - j * 0.31, on = d > 0.05, wide = j >= 4 && (j - 4) % 9 === 0
-      o.position.set(LADX, YE - d, ZS); o.scale.set(on ? (wide ? 3.4 : 1) : 0.0001, on ? 1 : 0.0001, on ? 1 : 0.0001); o.updateMatrix()
-      steps.current.setMatrixAt(j, o.matrix); steps.current.setColorAt(j, j < 4 ? rubber : wood)
+    let nb = 0, nt = 0
+    for (let j = 0; j < N; j++) {                              // j = 0 e o degrau de baixo, o primeiro a descer (fica no alto da pilha)
+      const d = l.out - j * 0.31, q = N - 1 - j
+      const px = LADX, py = B + 0.03 + Math.floor(q / 3) * 0.052, pz = LADZ + ((q % 3) - 1) * 0.135
+      o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1)
+      if (d > 0.05) o.position.set(LADX, YE - d, ZS)                                                     // pendurado no costado
+      else if (d > -0.62) { const t = (d + 0.62) / 0.67; o.position.set(px, py + (YE + 0.04 - py) * t + Math.sin(Math.PI * t) * 0.12, pz + (ZS - 0.04 - pz) * t); o.rotation.x = -t * 0.5 }   // saindo da pilha, sobre a borda
+      else o.position.set(px, py, pz)                                                                    // na pilha
+      o.updateMatrix()
+      const tipo = j < 4 ? 'bor' : largo(j) ? 'tra' : 'deg'
+      im.deg.current.setMatrixAt(j, tipo === 'deg' ? o.matrix : NADA)
+      if (tipo === 'bor') im.bor.current.setMatrixAt(nb++, o.matrix)
+      if (tipo === 'tra') im.tra.current.setMatrixAt(nt++, o.matrix)
+      im.cal.current.setMatrixAt(j, o.matrix)
+      if (primeira) { const k = 0.86 + ((j * 37) % 11) * 0.025; cor.setRGB(0.27 * k, 0.105 * k, 0.085 * k); im.deg.current.setColorAt(j, cor) }   // madeira: cada degrau de um tom
+      const y0 = o.position.y
+      for (let c = 0; c < 4; c++) {                            // 4 cabos por degrau, subindo ate o degrau de cima (ou ate a borda)
+        if (d > 0.05) { o.position.set(LADX + (c < 2 ? -0.2 : 0.2), y0, ZS + (c % 2 ? 0.024 : -0.024)); o.rotation.set(0, 0, 0); o.scale.set(1, Math.min(1, (d + 0.02) / 0.31), 1); o.updateMatrix(); im.cab.current.setMatrixAt(j * 4 + c, o.matrix) }
+        else im.cab.current.setMatrixAt(j * 4 + c, NADA)
+      }
+      for (let c = 0; c < 2; c++) {                            // na pilha: a volta de cabo em cada ponta do degrau
+        if (d <= -0.62) { o.position.set(px + (c ? 0.2 : -0.2), py + 0.026, pz); o.rotation.set(0, c ? 0 : Math.PI, 0); o.scale.set(1, 1, 1); o.updateMatrix(); im.alc.current.setMatrixAt(j * 2 + c, o.matrix) }
+        else im.alc.current.setMatrixAt(j * 2 + c, NADA)
+      }
     }
-    steps.current.instanceMatrix.needsUpdate = true; if (steps.current.instanceColor) steps.current.instanceColor.needsUpdate = true
+    for (const k of Object.values(im)) k.current.instanceMatrix.needsUpdate = true
+    if (im.deg.current.instanceColor) im.deg.current.instanceColor.needsUpdate = true
   })
+  const NT = Array.from({ length: N }, (_, j) => j).filter(largo).length
   return (
     <group userData={{ dyn: true }}>
-      {/* lona laranja com a cinta preta (fotos de bordo de Gilney, 07/12/2026) */}
+      {/* lona laranja com as cintas pretas (fotos de bordo de Gilney, 07/12/2026) */}
       <group ref={tarp}>
-        <mesh position={[0, 0.48, 0]}><boxGeometry args={[1.05, 0.96, 0.9]} /><meshStandardMaterial color="#d9682c" roughness={0.85} /></mesh>
-        <mesh position={[0.1, 0.2, 0.05]}><boxGeometry args={[0.95, 0.42, 1.0]} /><meshStandardMaterial color="#cf5f26" roughness={0.9} /></mesh>
-        <mesh position={[0, 0.52, 0]}><boxGeometry args={[1.07, 0.04, 0.92]} /><meshStandardMaterial color="#17191b" /></mesh>
+        <mesh geometry={P.LONA}><meshStandardMaterial color="#d9682c" roughness={0.88} /></mesh>
+        <mesh geometry={P.CINTAS_DA_LONA}><meshStandardMaterial color="#17191b" roughness={0.8} /></mesh>
       </group>
-      {/* escada dobrada: degraus uns sobre os outros */}
-      <mesh ref={pile} position={[LADX, B + 0.36, LADZ]}><boxGeometry args={[0.62, 0.6, 0.5]} /><meshStandardMaterial color="#a9773a" roughness={0.9} /></mesh>
-      {/* duas manilhas com pino e cavirao nos olhais da borda, e os cabos ate a pilha */}
+      <instancedMesh ref={im.deg} args={[P.DEGRAU, undefined, N]} frustumCulled={false}><meshStandardMaterial roughness={0.8} /></instancedMesh>
+      <instancedMesh ref={im.bor} args={[P.DEGRAU_DE_BORRACHA, undefined, 4]} frustumCulled={false}><meshStandardMaterial color="#1c1c1e" roughness={0.95} /></instancedMesh>
+      <instancedMesh ref={im.tra} args={[P.TRAVESSAO, undefined, NT]} frustumCulled={false}><meshStandardMaterial color="#7d4234" roughness={0.8} /></instancedMesh>
+      <instancedMesh ref={im.cal} args={[P.CALCOS, undefined, N]} frustumCulled={false}><meshStandardMaterial color="#5e3327" roughness={0.9} /></instancedMesh>
+      <instancedMesh ref={im.cab} args={[P.CABO, undefined, N * 4]} frustumCulled={false}><meshStandardMaterial color="#c9ae76" roughness={1} /></instancedMesh>
+      <instancedMesh ref={im.alc} args={[P.ALCA_DE_CABO, undefined, N * 2]} frustumCulled={false}><meshStandardMaterial color="#c9ae76" roughness={1} /></instancedMesh>
+      {/* no alto: sapatilhas e manilhas com pino nos olhais da borda, e os cabos ate a pilha e ate o costado */}
       {[-0.2, 0.2].map(dx => (
         <group key={dx}>
           <Box s={[0.06, 0.1, 0.1]} p={[LADX + dx, B + 0.05, -0.12]} c="#8b8f93" />
-          <mesh position={[LADX + dx, B + 0.14, -0.12]} rotation={[0, Math.PI / 2, 0]}><torusGeometry args={[0.045, 0.012, 8, 14]} /><meshStandardMaterial color="#c9ccd0" metalness={0.6} roughness={0.4} /></mesh>
-          <Cyl r={0.014} h={0.62} p={[LADX + dx, B + 0.16, -0.42]} rot={[Math.PI / 2 - 0.12, 0, 0]} c="#c9b27a" seg={6} />
-          <Cyl r={0.014} h={0.3} p={[LADX + dx, B + 0.07, 0.0]} rot={[Math.PI / 2 + 0.5, 0, 0]} c="#c9b27a" seg={6} />
+          <mesh geometry={P.MANILHA} position={[LADX + dx, B + 0.1, -0.12]} rotation={[-0.5, 0, 0]}><meshStandardMaterial color="#c9ccd0" metalness={0.6} roughness={0.4} /></mesh>
+          <mesh geometry={P.SAPATILHA} position={[LADX + dx, B + 0.2, -0.17]} rotation={[-0.5, Math.PI / 2, 0]}><meshStandardMaterial color="#c9ccd0" metalness={0.6} roughness={0.4} /></mesh>
+          <Cyl r={0.011} h={0.6} p={[LADX + dx, B + 0.15, -0.45]} rot={[Math.PI / 2 - 0.12, 0, 0]} c="#c9ae76" seg={6} />
+          <Cyl r={0.011} h={0.3} p={[LADX + dx, B + 0.07, 0.0]} rot={[Math.PI / 2 + 0.5, 0, 0]} c="#c9ae76" seg={6} />
         </group>
       ))}
-      <group ref={ropes} visible={false}>
-        {[-0.2, 0.2].map(dx => <mesh key={dx} position={[LADX + dx, -0.5, ZS]}><cylinderGeometry args={[0.014, 0.014, 1, 6]} /><meshStandardMaterial color="#c9b27a" roughness={0.95} /></mesh>)}
-      </group>
-      <instancedMesh ref={steps} args={[undefined, undefined, N]} frustumCulled={false}><boxGeometry args={[0.52, 0.035, 0.115]} /><meshStandardMaterial roughness={0.85} /></instancedMesh>
     </group>
   )
 }
@@ -485,7 +513,9 @@ export function Route() {
       ))}
       <Box s={[0.5, 1.0, 0.35]} p={[XS + 0.45, A + 0.6, zc + w * 0.2]} c="#c0201c" />
       {/* caixa de coletes no conves das baleeiras (so desenhada; as interativas ficam nos pontos de encontro: Muster.tsx) */}
-      <Box s={[1.8, 0.9, 1.0]} p={[-8.6, 0.45, -1.6]} c="#e8641f" /><Box s={[1.84, 0.06, 1.04]} p={[-8.6, 0.92, -1.6]} c="#d95a1a" />
+      {/* Gilney, 11/12/2026: a caixa nao pode ficar embaixo da baleeira; vai para baixo do patamar da escada de embarque da
+          baleeira de re de cada bordo (n. 4 e n. 3) */}
+      {/* as caixas de coletes do conves das baleeiras passaram para Station.tsx: uma sob o patamar de cada baleeira */}
     </group>
   )
 }

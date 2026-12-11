@@ -13,7 +13,7 @@ export interface Step {
   opts?: Opt[]
   done?: string          // explicacao mostrada apos o acerto
   instr?: string         // instrucao do passo interativo
-  goal?: 'swing' | 'water'
+  goal?: 'swing' | 'water' | 'lashF' | 'lashA' | 'up' | 'crank'
   src: string            // fonte do passo
   cam: Cam
   gesture?: Gesture
@@ -27,14 +27,16 @@ const B = (p: V3, t: V3): Cam => ({ frame: 'boat', p, t })
 
 const C = {
   geral: W([-9.5, 1.7, -7.2], [-1, 3.3, -1.6]),
-  torreRe: W([-6.0, 1.6, -5.45], [-5.17, 1.45, -4.1]),
-  guincho: W([-4.0, 1.6, -4.7], [-3.3, 0.95, -2.9]),
-  tambor: W([-1.9, 1.5, -4.6], [-3.2, 0.7, -2.7]),
-  escotilha: W([HX + 0.55, 4.8, -4.5], [HX, 4.2, -2.68]),
+  torreRe: W([-6.5, 1.7, -3.6], [-5.39, 1.75, -2.8]),
+  guincho: W([2.3, 1.65, -3.7], [3.45, 1.1, -2.1]),
+  tambor: W([2.5, 1.45, -4.0], [3.88, 0.5, -2.6]),
+  escotilha: W([HX + 0.55, 4.35, -4.1], [HX, 3.7, -2.55]),
   gatoProa: B([4.05, 2.95, -0.6], [5.17, BOAT.hookY + 0.05, 0]),
-  peiaVante: W([6.9, 2.75, -3.9], [5.17, 3.95, -2.6]),
-  fimCurso: W([-7.1, 1.75, -2.2], [-5.53, 2.5, -3.2]),
-  borda: W([-8.6, 1.7, -1.3], [0, 0, 0], true),
+  peiaVante: W([3.6, 1.75, -4.6], [4.1, 2.25, -2.87]),
+  peiaRe: W([-3.6, 1.75, -4.6], [-4.1, 2.25, -2.87]),
+  manivela: W([3.75, 1.6, -4.55], [3.92, 1.02, -3.0]),
+  fimCurso: W([-1.35, 1.6, -6.2], [-1.9, 1.3, -7.7]),
+  borda: W([7.0, 1.7, -1.4], [0, 0, 0], true),
   timoneiro: B(EYE, [3, 2.3, 0.2]),
   cabine: B([-2.95, 2.02, 0.42], [2.2, 1.0, -0.15]),
   liberacao: B(EYE, [BP.release[0] + 0.25, BP.release[1], BP.release[2] - 0.15]),
@@ -59,7 +61,7 @@ export const MODO1: Step[] = [
     src: `${VID}, 00:00 a 00:28`,
   },
   {
-    id: 'm1-trava', kind: 'quiz', poi: { f: 'world', p: [-5.17, 1.47, -4.25] }, title: 'Cabo de energia e trava do turco', cam: C.torreRe, gesture: 'reach',
+    id: 'm1-trava', kind: 'quiz', poi: { f: 'world', p: [-5.39, 2.0, -2.74] }, title: 'Cabo de energia e trava do turco', cam: C.torreRe, gesture: 'reach',
     q: 'O que fazer antes de adentrar a baleeira?',
     opts: [
       { t: 'Desligar o cabo de energia e colocar a trava de segurança do turco', ok: true },
@@ -72,7 +74,7 @@ export const MODO1: Step[] = [
     src: `${VID}, 00:28 a 00:45; ${FD} p. 316`,
   },
   {
-    id: 'm1-bomba', kind: 'quiz', poi: { f: 'world', p: [-3.1, 1.25, -3.6] }, title: 'Bombeio do sistema hidráulico', cam: C.guincho, gesture: 'pump', dur: 4,
+    id: 'm1-bomba', kind: 'quiz', poi: { f: 'world', p: [3.38, 1.31, -2.42] }, title: 'Bombeio do sistema hidráulico', cam: C.guincho, gesture: 'pump', dur: 4,
     q: 'No guincho, como o MCB prepara o sistema hidráulico do freio?',
     opts: [
       { t: 'Bombeia com a bomba manual até o sistema ficar rígido, em geral de 5 a 7 bombadas', ok: true },
@@ -85,7 +87,7 @@ export const MODO1: Step[] = [
     src: `${VID}, 00:56 a 01:40; ${FD} p. 337, 343`,
   },
   {
-    id: 'm1-gatos', kind: 'quiz', poi: { f: 'world', p: [HX, 4.15, -2.8] }, title: 'Travas de segurança dos gatos', cam: C.escotilha, gesture: 'reach', dur: 3.5,
+    id: 'm1-gatos', kind: 'quiz', poi: { f: 'world', p: [HX, 3.7, -2.65] }, title: 'Travas de segurança dos gatos', cam: C.escotilha, gesture: 'reach', dur: 3.5,
     q: 'Dentro da baleeira, o que o MCB retira nos gatos de proa e de popa?',
     opts: [
       { t: 'As travas de segurança dos gatos de proa e de popa (pinos com etiqueta amarela)', ok: true },
@@ -111,20 +113,30 @@ export const MODO1: Step[] = [
     src: `${VID}, 02:20 a 03:16; ${FD} p. 111`,
   },
   {
-    id: 'm1-peias', kind: 'quiz', poi: { f: 'world', p: [5.17, 4.2, -2.6] }, title: 'Retirada das peias', cam: C.peiaVante, gesture: 'both', dur: 3.5,
+    id: 'm1-peias', kind: 'quiz', poi: { f: 'world', p: [3.87, 1.72, -2.87] }, title: 'Retirada das peias', cam: C.peiaVante, gesture: 'both', dur: 3.5,
     q: 'Como soltar as peias de vante e de ré?',
     opts: [
-      { t: 'Retirar o contrapino e soltar a peia, a vante e a ré', ok: true },
+      { t: 'Puxar o triângulo amarelo de cada trapa: o gato de escape abre e o gancho sai do olhal soldado no verdugo', ok: true },
+      { t: 'Desapertar o esticador amarelo até a corrente afrouxar', why: 'O esticador só regula a tensão. Quem solta a trapa é o gato de escape, aberto pelo triângulo amarelo.' },
       { t: 'Levantar a alavanca do freio para o peso do barco abrir a peia', why: 'Estivado, o peso do barco está nas peias. Soltar o freio com a peia passada não libera o barco.' },
       { t: 'Deixar as peias: elas se soltam sozinhas no rebatimento', why: 'O manual manda conferir que todas as peias foram retiradas antes de puxar o cabo (p. 112).' },
-      { t: 'Soltar só a de vante; a de ré sai depois do rebatimento', why: 'As duas peias saem antes de qualquer movimento.' },
     ],
-    done: 'Peias de vante e de ré retiradas. Soltar as peias libera o barco e também o braço principal do turco.',
-    act: () => { T.lashF = 0; T.lashA = 0; T.hatch = 0 },
-    src: `${VID}, 02:39 a 03:20; ${FD} p. 304, 313`,
+    done: 'Certo. Agora solte as duas trapas com as mãos: primeiro a de vante, depois a de ré.',
+    act: () => { T.hatch = 0 },
+    src: `${VID}, 02:39 a 03:20; ${FD} p. 304, 313; vídeo de bordo de 10/12/2026 (trapas laterais)`,
   },
   {
-    id: 'm1-pino', kind: 'quiz', poi: { f: 'world', p: [-5.17, 1.47, -4.25] }, title: 'Trava de segurança do turco', cam: C.torreRe, gesture: 'reach',
+    id: 'm1-peia-v', kind: 'hold', goal: 'lashF', title: 'Trapa de vante: triângulo amarelo', cam: C.peiaVante, gesture: 'pull',
+    instr: 'Puxe o triângulo amarelo da trapa de VANTE (segure Espaço ou o botão do mouse): o gato de escape abre, o gancho sai do olhal soldado no verdugo e a trapa fica pendurada no braço do turco.',
+    src: 'Vídeo de bordo de 10/12/2026 (trapas laterais) e descrição de Gilney, 11/12/2026',
+  },
+  {
+    id: 'm1-peia-r', kind: 'hold', goal: 'lashA', title: 'Trapa de ré: triângulo amarelo', cam: C.peiaRe, gesture: 'pull',
+    instr: 'Puxe o triângulo amarelo da trapa de RÉ (segure Espaço ou o botão do mouse). Com as duas trapas soltas, o barco e o braço do turco ficam livres para o rebatimento.',
+    src: 'Vídeo de bordo de 10/12/2026 (trapas laterais) e descrição de Gilney, 11/12/2026',
+  },
+  {
+    id: 'm1-pino', kind: 'quiz', poi: { f: 'world', p: [-5.39, 2.0, -2.74] }, title: 'Trava de segurança do turco', cam: C.torreRe, gesture: 'reach',
     q: 'Com as peias fora e ninguém dentro da baleeira, o que falta retirar no turco?',
     opts: [
       { t: 'A trava de segurança do turco', ok: true },
@@ -149,7 +161,7 @@ export const MODO1: Step[] = [
     src: `${VID}, 03:44 a 04:10`,
   },
   {
-    id: 'm1-eletrico', kind: 'quiz', poi: { f: 'world', p: [-5.53, 2.8, -3.1] }, title: 'Teste elétrico e fim de curso', cam: C.fimCurso, gesture: 'point', dur: 3.5,
+    id: 'm1-eletrico', kind: 'quiz', poi: { f: 'world', p: [-1.9, 1.32, -7.55] }, title: 'Teste elétrico e fim de curso', cam: C.fimCurso, gesture: 'point', dur: 3.5,
     q: 'Que teste o MCB faz antes de iniciar a descida?',
     opts: [
       { t: 'Um pequeno recolhimento pela botoeira, para ver se o sistema elétrico e o fim de curso estão atuando', ok: true },
@@ -179,7 +191,7 @@ export const MODO1: Step[] = [
     src: `${VID}, 05:10 a 05:40; ${FD} p. 336`,
   },
   {
-    id: 'm1-tambor', kind: 'quiz', poi: { f: 'world', p: [-3.55, 1.25, -2.7] }, title: 'Cabo no tambor', cam: C.tambor, gesture: 'point',
+    id: 'm1-tambor', kind: 'quiz', poi: { f: 'world', p: [3.88, 0.8, -2.6] }, title: 'Cabo no tambor', cam: C.tambor, gesture: 'point',
     q: 'Durante a descida, o que o MCB manda observar no guincho?',
     opts: [
       { t: 'As voltas do cabo no tambor: uma não pode trepar em cima da outra', ok: true },
@@ -207,11 +219,47 @@ export const MODO1: Step[] = [
     instr: 'Desça a baleeira até a água. PUXADA FORTE = alta velocidade. Solte para parar.',
     src: `${FD} p. 17, 313, 337`,
   },
+  // Recolhimento (Gilney, 11/12/2026): botoeira SUBIR ate o fim de curso e manivela nos ultimos 15 cm.
+  {
+    id: 'm1-recolhe', kind: 'quiz', poi: { f: 'world', p: [-1.9, 1.32, -7.55] }, title: 'Recolhimento: como içar', cam: C.fimCurso, gesture: 'point', dur: 3,
+    q: 'A baleeira está na água, ainda presa aos cabos de queda. Como trazê-la de volta?',
+    opts: [
+      { t: 'No armário desta baleeira, pegar a botoeira e manter apertado o botão verde SUBIR', ok: true },
+      { t: 'Puxar o triângulo vermelho com força', why: 'O triângulo levanta o contrapeso e solta o freio: ele arria a baleeira, não iça.' },
+      { t: 'Girar a manivela desde a água', why: 'A manivela é só para o fim do recolhimento e fica fora do motor no resto do tempo (manual, p. 338).' },
+      { t: 'Usar a botoeira do armário de outra baleeira', why: 'Cada baleeira tem a sua botoeira, no armário mais próximo dela.' },
+    ],
+    done: 'Botoeira na mão. O cabo enrolado dá mobilidade para acompanhar a subida.',
+    src: `Vídeo de bordo de 10/12/2026 (botoeira de içamento); ${FD} p. 17`,
+  },
+  {
+    id: 'm1-sobe', kind: 'hold', goal: 'up', title: 'Içamento: botão verde SUBIR', cam: C.geral, gesture: 'point',
+    instr: 'Mantenha apertado o botão verde SUBIR (segure Espaço ou o botão do mouse). Soltar o botão para o guincho. A baleeira sobe, o turco recolhe e o motor para sozinho no fim de curso, a cerca de 15 cm do batente. No simulador a subida é acelerada.',
+    src: `Vídeo de bordo de 10/12/2026 (botoeira de içamento); ${FD} p. 17`,
+  },
+  {
+    id: 'm1-manivela', kind: 'hold', goal: 'crank', poi: { f: 'world', p: [3.92, 1.02, -3.06] }, title: 'Manivela: os últimos 15 cm', cam: C.manivela, gesture: 'pump',
+    instr: 'O motor parou no fim de curso. A manivela vermelha saiu do suporte e foi encaixada no adaptador amarelo do motor. Gire no sentido HORÁRIO (segure Espaço ou o botão do mouse) até a baleeira encostar no batente.',
+    src: `Descrição de Gilney, 11/12/2026; ${FD} p. 338`,
+  },
+  {
+    id: 'm1-estiva', kind: 'quiz', title: 'Baleeira no batente', cam: C.geral, gesture: 'point',
+    q: 'A baleeira encostou no batente. O que falta para deixá-la estivada?',
+    opts: [
+      { t: 'Retirar e guardar a manivela, recolocar o pino de segurança do turco, passar as duas trapas e religar o cabo de energia', ok: true },
+      { t: 'Deixar a manivela encaixada para a próxima manobra', why: 'A manivela deve ser retirada sempre que não estiver em uso (manual, p. 338).' },
+      { t: 'Só recolocar o pino; as trapas ficam soltas', why: 'Estivada, a baleeira fica presa pelas duas trapas, com o gancho no olhal soldado do verdugo.' },
+      { t: 'Nada: o freio do guincho já segura tudo', why: 'O pino de segurança e as trapas são as travas do barco estivado.' },
+    ],
+    done: 'Manivela no suporte, pino de segurança no lugar, trapas passadas e cabo de energia ligado. Baleeira estivada.',
+    act: () => { T.pin = 1; T.lashF = 1; T.lashA = 1; T.cable = 1 },
+    src: `Descrição de Gilney, 11/12/2026; ${FD} p. 338`,
+  },
 ]
 
 export const MODO2: Step[] = [
   {
-    id: 'm2-peias', kind: 'quiz', poi: { f: 'world', p: [5.17, 4.2, -2.6] }, title: 'Ordem de abandono: no convés', cam: C.peiaVante, gesture: 'both', dur: 3.5,
+    id: 'm2-peias', kind: 'quiz', poi: { f: 'world', p: [3.87, 1.72, -2.87] }, title: 'Ordem de abandono: no convés', cam: C.peiaVante, gesture: 'both', dur: 3.5,
     q: 'Dada a ordem de abandono, o que é feito no convés antes do embarque?',
     opts: [
       { t: 'Conferir a boça amarrada bem a vante, a área de lançamento livre, e soltar o barco das peias', ok: true },
@@ -224,7 +272,7 @@ export const MODO2: Step[] = [
     src: `${FD} p. 111, 313`,
   },
   {
-    id: 'm2-embarque', kind: 'quiz', poi: { f: 'world', p: [HX, 4.15, -2.8] }, title: 'Embarque', cam: C.escotilha, gesture: 'reach', dur: 3,
+    id: 'm2-embarque', kind: 'quiz', poi: { f: 'world', p: [HX, 3.7, -2.65] }, title: 'Embarque', cam: C.escotilha, gesture: 'reach', dur: 3,
     q: 'Como é feito o embarque?',
     opts: [
       { t: 'Pela escotilha lateral, do convés para dentro do barco; todos sentam e afivelam os cintos', ok: true },

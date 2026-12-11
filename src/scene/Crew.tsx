@@ -117,7 +117,7 @@ export function Crew({ empty }: { empty?: boolean } = {}) {
   const seats = useMemo(seatList, [])
   // tripulante: o operador do Laguna Twin, sentado, com as malhas juntas por material (uma instancia por assento).
   // A baleeira e desenhada espelhada em z; a geometria e espelhada em x para o boneco sair direito (cracha legivel).
-  const ops = useMemo(() => [false, true].flatMap(fem => { const o = new THREE.Group(); operarioMonta(o, fem); operarioSenta(o); return (operarioJunta(o) as [THREE.BufferGeometry, THREE.Material][]).map(([g, m]) => { g.scale(-1, 1, 1); return [g, m, fem] as const }) }), [])
+  const ops = useMemo(() => [false, true].flatMap(fem => { const o = new THREE.Group(); operarioMonta(o, fem, true); operarioSenta(o); return (operarioJunta(o) as [THREE.BufferGeometry, THREE.Material][]).map(([g, m]) => { g.scale(-1, 1, 1); return [g, m, fem] as const }) }), [])
   const gStowed = useMemo(() => merged(beltStowed()), [])
   const gWorn = useMemo(() => merged(beltWorn()), [])
   const gFit = useMemo(() => merged(fittings()), [])

@@ -6,6 +6,7 @@ import { EQUIP } from './equip'
 import { CAIXAS } from './heli'
 import { EST } from './muster'
 import { BOAT_ST, DECK_A, RSC } from './nav'
+import { EB, ZONA_XZ, W as WB } from './baleeiras'
 
 // Lista "Equipamentos" do menu (Gilney, 09/12/2026): todos os equipamentos com interacao. Ao escolher um, o executante
 // pula para junto dele, de frente para o equipamento, ja no modo livre, pronto para comecar a interacao.
@@ -14,7 +15,8 @@ export interface Salto { grupo: string; nome: string; deck: number; c: [number, 
 const eq = (id: string) => EQUIP.find(e => e.id === id)!
 const doEquip = (grupo: string, id: string, nome?: string): Salto => { const e = eq(id); return { grupo, nome: nome ?? e.nome, deck: e.deck, c: e.c, d: e.r + 0.45 } }
 export const SALTOS: Salto[] = [
-  { grupo: 'Baleeira', nome: 'Baleeira nº 2 · guincho e turco', deck: 0, c: [BOAT_HP[0], BOAT_HP[1] + 1.7], em: BOAT_HP },
+  ...EB.flatMap((q): Salto[] => (['caixa', 'bomba', 'vante', 'trapA', 'punho', 'botoeira', 'pinF', 'pinA'] as const).map(z => { const [x, zz] = ZONA_XZ(z), w = WB(q, [x, 0, zz])
+    return { grupo: `Baleeira nº ${q.n}`, nome: { caixa: 'Caixa de coletes salva-vidas (antes de tudo)', pinF: 'Pino do turco de vante (só em manutenção)', vante: 'Trapa de vante e manivela do guincho', bomba: 'Bomba manual', trapA: 'Trapa de ré', pinA: 'Pino do turco de ré (só em manutenção)', punho: 'Cabo de acionamento externo', botoeira: 'Botoeira de içamento' }[z], deck: 0, c: [w[0], w[2]] as [number, number], em: [w[0], w[2]] as [number, number] } })),
   // balsas: o ponto de manobra de cada berco (rackHP), de frente para o costado
   ...[false, true].flatMap(sb => RACKS.map((x, k): Salto => { const em = rackHP(x, sb); return { grupo: 'Balsas salva-vidas', nome: `Berço das balsas · ${sb ? 'boreste' : 'bombordo'} · ${['quina de ré', 'meio', 'vante'][k]}`, deck: DECK_B, c: [x, em[1] + (sb ? -2 : 2)], em } })),
   doEquip('Escada quebra-peito', 'lad-bb'), doEquip('Escada quebra-peito', 'lad-be'),

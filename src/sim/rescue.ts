@@ -125,7 +125,7 @@ export const botaoRec = (): [number, number, number] => [RSC.man[0] - 0.12, DECK
  *  Devolve [posicao da camera, ponto para onde ela olha]. PROVISORIO: enquadramentos e tempos de cada corte. */
 export function corteBote(): [[number, number, number], [number, number, number]] | null {
   const [wx, wz] = RSC.winch, b = bote()
-  if (RS.view === 1) return [[wx - 0.9, DECK_A + 1.55, wz - 2.3], [wx + 0.1, DECK_A + 1.0, wz - 0.34]]
+  if (RS.view === 1) return [[wx - 0.9, DECK_A + 1.55, wz - 2.3], [wx, DECK_A + 0.9, wz - 0.2]]
   if (RS.view === 2) return [[-32.2, DECK_A + 3.3, -5.0], [-26.0, DECK_A + 2.2, 0.4]]
   if (RS.view === 3) return [[RSC.bx - 4.2, DECK_A + 2.4, b.z + 3.4], [RSC.bx, b.ky + 0.8, b.z]]
   if (RS.view === 4) return [[RSC.man[0] - 0.62, DECK_A + 0.98, RSC.man[1] - 0.95], [RSC.man[0] - 0.08, DECK_A + 0.7, RSC.man[1] - 0.35]]

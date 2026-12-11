@@ -1,3 +1,4 @@
+import { BL } from '../sim/baleeiras'
 import { useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -60,10 +61,10 @@ export function Body() {
     PER.color.set(calca ? NAVY : MAC); PER2.color.set(calca ? NAVY2 : MAC2); FX_P.color.set(calca ? AMAR : FAIXA)
     TOR.color.set(capa ? NAVY : MAC); TOR2.color.set(capa ? NAVY2 : MAC2); FX_T.color.set(capa ? AMAR : FAIXA); SOL.color.set(bota ? '#e8c21c' : '#0b0c0d')
     g.current.traverse(o => { const k = o.userData.bombeiro; if (k) o.visible = k === 'bota' ? bota : k === 'cinto' ? cinto : capa })
-    col.g.visible = AB.colete >= 2; col.estado(AB.colete); ctr.g.visible = RS.ct >= 2; ctr.estado(RS.ct)
+    col.g.visible = AB.colete >= 2 || BL.colete === 3; col.estado(AB.colete >= 2 ? AB.colete : 4); ctr.g.visible = RS.ct >= 2; ctr.estado(RS.ct)
     const yaw = Math.atan2(dir.z, dir.x)
     // os pes ficam no piso; o balanco da cabeca nao leva o corpo junto
-    g.current.visible = !RS.view && !A.view && !TW.view && !LD.view && LD.desc < 0 && !RB.busy && M.tpK < 0.5
+    g.current.visible = !RS.view && !BL.view && !A.view && !TW.view && !LD.view && LD.desc < 0 && !RB.busy && M.tpK < 0.5
     g.current.position.set(camera.position.x, camera.position.y - M.bob - EYE + M.crouch, camera.position.z); g.current.scale.y = (EYE - M.crouch) / EYE   // abaixado: os pes ficam no piso
     g.current.rotation.y = Math.PI / 2 - yaw
     // sentado dentro da baleeira; em pe e andando no conves

@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { BL } from '../sim/baleeiras'
 import { useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -40,10 +41,10 @@ export function Avatar() {
   }, [])
   useFrame(() => {
     const k = M.tpK
-    o.visible = (k > 0.03 || RS.view > 0) && !A.view && !TW.view && !LD.view && LD.desc < 0 && !RB.ext && R.step?.cam.frame !== 'boat'
+    o.visible = (k > 0.03 || RS.view > 0 || BL.view > 0) && !A.view && !TW.view && !LD.view && LD.desc < 0 && !RB.ext && R.step?.cam.frame !== 'boat'
     if (!o.visible) return
     gear(IDS, FG.k, FG.visor)
-    col.g.visible = AB.colete >= 2; col.estado(AB.colete); ctr.g.visible = RS.ct >= 2; ctr.estado(RS.ct)
+    col.g.visible = AB.colete >= 2 || BL.colete === 3; col.estado(AB.colete >= 2 ? AB.colete : 4); ctr.g.visible = RS.ct >= 2; ctr.estado(RS.ct)
     o.position.set(M.px, M.py + M.lift, -M.pz)                                  // a cena e espelhada em z; o boneco fica fora do espelho
     operarioPose(o, 0)
     const J = o.userData.J, yaw = Math.atan2(Math.cos(M.yaw), -Math.sin(M.yaw)); o.rotation.y = yaw; J.yaw = yaw      // olha para onde o executante olha

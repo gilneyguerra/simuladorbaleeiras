@@ -1,3 +1,4 @@
+import { DAVIT, PLAT_Y, W80 } from './dims'
 // Pisos por onde o executante anda: conves, escadas e plataformas, do Deck C (baleeiras) ao Deck A (bote).
 //
 // Referencial do simulador: x para vante (0 = meio da baleeira n. 2), z para fora do costado de bombordo
@@ -212,8 +213,8 @@ const hole: Rect = [XLANE, XC, ST.zFoot, ST.zTop - 0.01]
 const holes = [hole, mrect(hole)]
 const drop = (z: number) => ((ST.zTop - z) / (ST.zTop - ST.zFoot)) * RISE      // 0 no topo (bombordo), RISE no pe (boreste)
 const platStair = (x0: number): Surf[] => [
-  { r: [x0 - 3.3, x0 - 0.5, -5.25, -4.2], h: x => ((x - (x0 - 3.3)) / 2.8) * 3.15 },   // escada da plataforma de embarque
-  { r: [x0 - 0.5, x0 + 1.95, -5.25, -3.0], h: 3.15 },                                     // plataforma de embarque
+  { r: [x0 - 3.3, x0 - 0.5, -5.25, -4.2], h: x => ((x - (x0 - 3.3)) / 2.8) * PLAT_Y },   // escada da plataforma de embarque
+  { r: [x0 - 0.5, x0 + 1.95, -5.25, -3.0], h: PLAT_Y },                                     // plataforma de embarque
 ]
 const WX0 = XS + 0.15, WX1 = XC - 0.1      // faixa util dos passadicos e do bloco da quina
 
@@ -300,8 +301,10 @@ export function nearestFloor(x: number, z: number, y: number): number {
 // Obstaculos: [x0, x1, z0, z1, yMin, yMax] (faixa de altura do piso em que valem)
 type Block = [number, number, number, number, number, number]
 const station = (x0: number): Block[] => [
-  [x0 - 5.75, x0 - 4.6, -4.4, -2.5, -0.5, 0.6], [x0 + 4.6, x0 + 5.75, -4.4, -2.5, -0.5, 0.6],   // torres do turco
-  [x0 - 4.6, x0 - 1.9, -3.4, -2.1, -0.5, 0.6],                                                  // guincho
+  // torres do turco VIP1000: fundacao de DAVIT.foundationZ ate 0,35 m por fora do pivo, 0,8 m no sentido proa-popa
+  [x0 - DAVIT.towerX - 0.4, x0 - DAVIT.towerX + 0.4, DAVIT.foundationZ - 0.05, DAVIT.pivotZ + 0.35, -0.5, 0.6],
+  [x0 + DAVIT.towerX - 0.4, x0 + DAVIT.towerX + 0.4, DAVIT.foundationZ - 0.05, DAVIT.pivotZ + 0.35, -0.5, 0.6],
+  [x0 + W80.x - 0.4, x0 + W80.x + 0.5, W80.z - 1.0, W80.z + 0.95, -0.5, 0.6],   // guincho W80, junto a torre de vante (NB5694)
 ]
 const B = DECK_B, A = DECK_A
 const mblock = (b: Block): Block => [b[0], b[1], mz(b[3]), mz(b[2]), b[4], b[5]]
@@ -309,16 +312,16 @@ const around = ([x, z]: [number, number], r: number): Block => [x - r, x + r, z 
 // Obstaculos que existem nos dois bordos
 const BOTH: Block[] = [
   ...station(0), ...station(B4_X),
-  [6.4, 7.4, -4.3, -3.5, -0.5, 0.6],                 // degrau de acesso a peia de vante
   [XLANE - 0.02, XLANE + 0.02, ST.zFoot + 0.1, ST.zTop - 0.5, DECK_U + 0.7, 10.5],
   [XS, XC, -7.7, 0, DECK_U - 0.5, DECK_U + 0.6],     // bloco da quina, visto do Upper Deck
 ]
 const BLOCKS: Block[] = [
   ...BOTH, ...BOTH.map(mblock),
   ...COLETES.map((q): Block => { const a = q.n[0] ? 0.5 : 0.9, b = q.n[0] ? 0.9 : 0.5; return [q.c[0] - a, q.c[0] + a, q.c[1] - b, q.c[1] + b, q.y - 0.5, q.y + 0.6] }),
-  [-9.5, -7.7, -2.1, -1.1, -0.5, 0.6],               // caixa de coletes do Deck C (so desenhada)   // caixas de coletes
+  ...[0, B4_X].flatMap((x): Block[] => [[x - 0.15, x + 1.65, -4.92, -3.92, -0.5, 0.6], [x - 0.15, x + 1.65, -BEAM + 3.92, -BEAM + 4.92, -0.5, 0.6],      // caixas de coletes sob o patamar de cada baleeira
+    [x + 3.52, x + 4.22, -4.11, -3.69, -0.5, 0.6], [x + 3.52, x + 4.22, -BEAM + 3.69, -BEAM + 4.11, -0.5, 0.6], [x - 4.22, x - 3.52, -3.51, -3.09, -0.5, 0.6], [x - 4.22, x - 3.52, -BEAM + 3.09, -BEAM + 3.51, -0.5, 0.6]]),      // patamares amarelos das trapas
+    // caixas de coletes do Deck C (so desenhadas), sob o patamar da escada das baleeiras n. 4 e n. 3   // caixas de coletes
   [-17.0, XC, -5.0, -3.9, B - 0.5, B + 0.6],         // gaiola de tela (Deck B)
-  [-6.45, -5.95, -4.55, -4.05, -0.5, 0.6],           // tomada do cabo de energia
   // bercos das balsas (quina e trecho largo) e pilha da escada quebra-peito, nos dois bordos
   ...([[-18.9, -17.3, -2.3, -0.5, B - 0.5, B + 0.6], [-4.1, -2.5, -2.3, -0.5, B - 0.5, B + 0.6], [0.5, 2.1, -2.3, -0.5, B - 0.5, B + 0.6], [-1.5, -0.5, -1.25, -0.3, B - 0.5, B + 0.6]] as Block[]).flatMap(b => [b, mblock(b)]),
   [-17.0, XC, -5.0, -3.9, A - 0.5, A + 0.6],         // gaiola de tela (Deck A)

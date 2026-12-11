@@ -1,12 +1,13 @@
 import { useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { M, R, pose, stepSim } from '../sim/state'
+import { M, R, ZOOM, pose, stepSim } from '../sim/state'
 import { DECK_B, blocked, floorAt, nearestFloor, BEAM, XFB, BOW_LEN, bowHalf } from '../sim/nav'
 import { F as FM, monAim, stepFoam } from '../sim/heli'
 import { HL, MON, PLATS, PLAT_H } from '../sim/nav'
 import { stepFire } from '../sim/fire'
 import { RS, corteBote, leme, poseBote, stepRescue } from '../sim/rescue'
+import { BL, EB, corteBal, dentroPos, stepBaleeiras } from '../sim/baleeiras'
 import { AB, EST, alarmeLiga, alarmePara, stepMuster } from '../sim/muster'
 import { ceilAt } from '../sim/nav'
 import { J as JMP } from '../sim/jump'
@@ -14,7 +15,7 @@ import { A, SEABED, ferro, stepAnchor } from '../sim/anchor'
 import { AX, AZ, LOCKER } from './Bow'
 import { hawseCam } from './Tow'
 import { T as TW, TOW, stepTow, tug, PLT } from '../sim/tow'
-import { WATER_Y } from '../sim/dims'
+import { WATER_Y, PLAT_Y } from '../sim/dims'
 import * as sfx from '../sim/sfx'
 import { B as RB, raftCut, stepRaft } from '../sim/raft'
 import { L as LD, LADS, LADX, LEN, ladCut, lz, stepLadder } from '../sim/ladder'
@@ -50,12 +51,19 @@ export function Rig() {
   const free = useRef({ on: false, yaw: 0, pitch: 0, floor: 0, step: '' })
   const memo = useRef({ lido: false, t: 0 })
   const tpD = useRef(4.2)
-  const tetoY = useRef(99), tpC = useRef(4.2), holdPrev = useRef(-1), bordoPrev = useRef(false)
+  const tetoY = useRef(99), tpC = useRef(4.2), holdPrev = useRef(-1), bordoPrev = useRef(false), dentroPrev = useRef(false)
   ;(window as unknown as { __tow?: unknown }).__tow = { n: TOW.n, plt: PLT.stand, tie: PLT.tie, valve: TOW.valve, lever: TOW.stand }
-  ;(window as unknown as { __sim?: unknown }).__sim = { floorAt, rs: RS, ab: AB, est: EST, alLiga: alarmeLiga, alPara: alarmePara, abStep: (n: number) => { for (let i = 0; i < n; i++) stepMuster(0.1) }, foam: FM, pos: pos.current, free: free.current, info: gl.info, raft: RB, anc: A, snd: sfx.estado,   // leitura para testes
+  ;(window as unknown as { __sim?: unknown }).__sim = { floorAt, bl: BL, eb: EB, swing: () => M.swing, rs: RS, ab: AB, est: EST, alLiga: alarmeLiga, alPara: alarmePara, abStep: (n: number) => { for (let i = 0; i < n; i++) stepMuster(0.1) }, foam: FM, pos: pos.current, free: free.current, info: gl.info, raft: RB, anc: A, snd: sfx.estado,   // leitura para testes
     // auxilio de teste: leva o executante a um ponto (piso mais proximo de y), olhando na direcao yaw
     tp: (x: number, y: number, z: number, yaw = Math.PI) => { const f = free.current; pos.current.set(x, nearestFloor(x, z, y) + EYE, z); f.on = true; f.step = R.step?.id ?? ''; f.yaw = yaw; f.pitch = -0.25; f.floor = pos.current.y - EYE } }
   useFrame((_, dtRaw) => {
+    // zoom pelo scroll: estreita o campo de visao em torno do centro da vista
+    ZOOM.z += (ZOOM.alvo - ZOOM.z) * Math.min(1, dtRaw * 10)
+    const pc = camera as THREE.PerspectiveCamera, fov = (2 * Math.atan(Math.tan((62 * Math.PI) / 360) / ZOOM.z) * 180) / Math.PI
+    if (Math.abs(pc.fov - fov) > 0.01) { pc.fov = fov; pc.updateProjectionMatrix() }
+    // auxilio de teste: ?olho=x,y,z,tx,ty,tz fixa a camera nesse ponto do mundo, olhando para o alvo
+    const ol = (window as unknown as { __olho?: number[] }).__olho
+    if (ol) { camera.position.set(ol[0], ol[1], ol[2]); camera.lookAt(ol[3], ol[4], ol[5]); return }
     const dt = Math.min(dtRaw, 0.1)
     // salto do menu Equipamentos: so no modo livre (o pedido espera a manobra em curso ser encerrada)
     if (JMP.req && R.step?.kind === 'free') { const [x, y, z, yaw] = JMP.req, f = free.current; JMP.req = null
@@ -63,14 +71,14 @@ export function Rig() {
     const mov0 = M.swing + M.drop
     stepSim(dt)
     sfx.winch(Math.abs(M.swing + M.drop - mov0) > 1e-6 || RS.mov)      // guincho da baleeira: toca enquanto ela arria ou e icada
-    sfx.diesel(RS.motor > 0 || M.engine, RS.livre ? Math.abs(RS.vel) / 11 : 0)      // motor do bote de resgate ou da baleeira (sons gravados)
+    sfx.diesel(RS.motor > 0 || M.engine || EB.some(q => q.motor), RS.livre ? Math.abs(RS.vel) / 11 : 0)      // motor do bote de resgate ou da baleeira (sons gravados)
     sfx.esteira(RS.livre && RS.bordo ? 0.12 + 0.88 * Math.min(1, Math.abs(RS.vel) / 9) : 0)
     stepAnchor(dt)
     stepRaft()
     stepTow(dt)
     stepFoam(dt)
     stepFire(dt)
-    stepRescue(dt)
+    stepRescue(dt); stepBaleeiras(dt)
     stepMuster(dt)
     stepLadder(dt)
     const st = R.step, cam = st?.cam, f = free.current, k = R.keys
@@ -95,7 +103,7 @@ export function Rig() {
     }
     if (f.on) {
       // em corte de camera, o mouse gira a camera do corte (e nao o executante)
-      const ck = A.view || TW.view || LD.view || RB.busy || RS.view ? `${A.view}|${TW.view}|${LD.view}|${RB.cap}|${RS.view}` : ''
+      const ck = A.view || TW.view || LD.view || RB.busy || RS.view || BL.view ? `${A.view}|${TW.view}|${LD.view}|${RB.cap}|${RS.view}|${BL.view}` : ''
       if (ck !== orb.key) { orb.key = ck; orb.yaw = 0; orb.pitch = 0 }
       if (ck) { orb.yaw -= R.look.yaw; orb.pitch += R.look.pitch }
       else { f.yaw -= R.look.yaw; f.pitch = Math.max(-PMAX, Math.min(PMAX, f.pitch + R.look.pitch)) }
@@ -104,7 +112,7 @@ export function Rig() {
       let mx = 0, mz = 0
       if (k.w) { mx += fx; mz += fz } if (k.s) { mx -= fx; mz -= fz }
       if (k.d) { mx += fz; mz -= fx } if (k.a) { mx -= fz; mz += fx }
-      if (A.view || RB.busy || TW.view || LD.view || LD.desc >= 0 || FM.hold >= 0 || RS.bordo) { mx = 0; mz = 0 }      // em corte de camera o executante nao anda
+      if (A.view || RB.busy || TW.view || LD.view || LD.desc >= 0 || FM.hold >= 0 || RS.bordo || BL.dentro >= 0 || BL.view) { mx = 0; mz = 0 }      // em corte de camera o executante nao anda
       const len = Math.hypot(mx, mz), x0 = pos.current.x, z0 = pos.current.z
       if (len > 0) {
         const v = ((k.run ? 4.2 : 2.3) * dt) / len, p = pos.current
@@ -126,12 +134,15 @@ export function Rig() {
       M.crouch += (cr - M.crouch) * Math.min(1, dt * 6)
       pos.current.y += (f.floor + EYE + M.lift - M.crouch - pos.current.y) * Math.min(1, dt * 10)
       // a bordo do bote de resgate: o executante fica no posto do timoneiro e acompanha o bote (e o rumo dele)
+      if (BL.dentro >= 0) { const h = dentroPos(); pos.current.set(h[0], h[1], h[2]); f.floor = h[1] - 1.5; f.yaw += BL.dpsi; if (!dentroPrev.current) { f.yaw = h[3]; f.pitch = -0.05 } }      // dentro da baleeira: o executante vai com ela
+      dentroPrev.current = BL.dentro >= 0
+      if (BL.sai) { pos.current.set(BL.sai[0], PLAT_Y + EYE, BL.sai[1]); f.floor = PLAT_Y; BL.sai = null }      // desembarque: de volta a plataforma
       if (RS.bordo) { const h = leme(); pos.current.set(h[0], h[1] + 1.27, h[2]); f.floor = h[1]; f.yaw += RS.dpsi; if (!bordoPrev.current) { f.yaw = h[3]; f.pitch = -0.1 }
         const dy = f.yaw - h[3]; RS.fora = RS.livre && Math.abs(Math.atan2(Math.sin(dy), Math.cos(dy))) > 0.6 }      // olhando em volta, fora do rumo do bote
       else RS.fora = false
       bordoPrev.current = RS.bordo
       // passada: as pernas e o balanco da cabeca seguem a distancia realmente andada (uma passada a cada 0,75 m)
-      const walked = RS.bordo ? 0 : Math.hypot(pos.current.x - x0, pos.current.z - z0)      // a bordo do bote quem se move e o bote: sem passos
+      const walked = RS.bordo || BL.dentro >= 0 ? 0 : Math.hypot(pos.current.x - x0, pos.current.z - z0)      // a bordo do bote quem se move e o bote: sem passos
       M.blocked = len > 0 && walked < 1e-5
       M.px = pos.current.x; M.py = f.floor; M.pz = pos.current.z
       M.walkPhase += (walked * Math.PI) / 0.75
@@ -159,6 +170,8 @@ export function Rig() {
         orb.pitch = Math.max(-0.3, Math.min(1.1, orb.pitch)); const el = 0.3 + orb.pitch, Rr = 8.5
         want.set(q[0] + Rr * Math.cos(el) * Math.cos(az), Math.max(WATER_Y + 0.6, q[1] + 1.1 + Rr * Math.sin(el)), q[2] + Rr * Math.cos(el) * Math.sin(az))
         dir.set(q[0] - want.x, q[1] + 1.1 - want.y, q[2] - want.z).normalize(); lookAtSim(camera, want, dir); return }
+      { const cb = corteBal()                                 // baleeiras: pino, trapa, bomba, contrapeso, turco, baleeira, botoeira, manivela
+        if (cb) { want.set(...cb[0]); dir.set(cb[1][0] - cb[0][0], cb[1][1] - cb[0][1], cb[1][2] - cb[0][2]); cutLook(camera, want, dir.normalize()); return } }
       { const cb = corteBote()                                // bote de resgate: contrapeso, turco e bote visto de cima
         if (cb) { want.set(...cb[0]); dir.set(cb[1][0] - cb[0][0], cb[1][1] - cb[0][1], cb[1][2] - cb[0][2]); cutLook(camera, want, dir.normalize()); return } }
       if (LD.view && LD.near >= 0) { const l = LADS[LD.near], d = Math.min(l.out, LEN)      // por fora do costado, olhando a escada

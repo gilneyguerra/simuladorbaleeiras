@@ -19,7 +19,7 @@ export function gearMonta(o) {
   const M = { navy: mat(NAVY), navy2: mat(NAVY, { side: THREE.DoubleSide }), fx: faixa(), preto: mat(0x17181a), preto2: mat(0x17181a, { side: THREE.DoubleSide }), am: mat(YEL), am2: mat(YEL, { side: THREE.DoubleSide }),
     lar: mat(0xe2701c), aco: mat(0xb9bec2), vis: new THREE.MeshBasicMaterial({ color: 0xcfe3ea, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false }) }
   const add = (pai, geo, m, x = 0, y = 0, z = 0) => { const k = new THREE.Mesh(geo, m); k.position.set(x, y, z); k.visible = false; pai.add(k); return k }
-  const band = (pai, y, rx, rz, h = 0.05) => { const k = add(pai, new THREE.CylinderGeometry(1, 1, h, 20, 1, true), M.fx, 0, y, 0); k.scale.set(rx, 1, rz); return k }
+  const band = (pai, y, rx, rz, h = 0.05) => { const k = add(pai, new THREE.CylinderGeometry(1, 1, h, 48, 1, true), M.fx, 0, y, 0); k.scale.set(rx, 1, rz); return k }
   const troca = []                                   // [malha, material original, material da peca, escala]
   const veste = (k, m, s) => troca.push([k, k.material, m, s])
   const G = { calca: [], bota: [], capa: [], cinto: [], bala: [], capacete: [], luva: [] }, T = { calca: [], bota: [], capa: [], luva: [] }
@@ -29,7 +29,7 @@ export function gearMonta(o) {
     const [coxa, bolso, aba] = L.quad.children.filter(k => k.isMesh), canela = L.joel.children.find(k => k.isMesh), pe = L.torn.children.filter(k => k.isMesh)
     tr('calca', coxa, M.navy, [1.13, 1, 1.13]); tr('calca', canela, M.navy, [1.16, 1, 1.16]); L.bolsos = [bolso, aba]
     G.calca.push(band(L.joel, -0.24, 0.086, 0.091), band(L.joel, -0.31, 0.088, 0.094))
-    pe.forEach((k, i) => tr('bota', k, i === 0 ? M.preto : i === 1 ? M.am : i === 2 ? M.am : M.preto, i === 0 ? [1.3, 1, 1.3] : [1.12, 1.1, 1.08]))
+    pe.forEach((k, i) => tr('bota', k, i === 0 ? M.preto : M.am, [1.12, 1.06, 1.08]))      // cano preto; sola e biqueira amarelas
     const cano = add(L.joel, new THREE.CylinderGeometry(0.094, 0.082, 0.3, 16, 1, true), M.preto2, 0, -0.33, 0.004); G.bota.push(cano, band(L.joel, -0.19, 0.096, 0.096, 0.025))
   })
   // ---- sobretudo ----
@@ -40,8 +40,8 @@ export function gearMonta(o) {
   G.capa.push(band(P, -0.19, 0.213, 0.156, 0.06), band(P, 0.36, 0.2, 0.15, 0.06))
   const gola = add(P, new THREE.CylinderGeometry(0.075, 0.1, 0.1, 20, 1, true), M.navy2, 0, 0.575, 0); G.capa.push(gola)
   J.braco.forEach(B => {
-    const [ombro, braco] = B.omb.children.filter(k => k.isMesh), [antebr, cano] = B.cot.children.filter(k => k.isMesh)
-    tr('capa', ombro, M.navy, [1.22, 1.15, 1.22]); tr('capa', braco, M.navy, [1.22, 1, 1.22]); tr('capa', antebr, M.navy, [1.25, 1, 1.25])
+    const [braco] = B.omb.children.filter(k => k.isMesh), [antebr, cano] = B.cot.children.filter(k => k.isMesh)
+    tr('capa', braco, M.navy, [1.22, 1.08, 1.22]); tr('capa', antebr, M.navy, [1.25, 1, 1.25])
     G.capa.push(band(B.omb, -0.15, 0.071, 0.074), band(B.cot, -0.19, 0.062, 0.065, 0.04))
     // luvas: preto, com reforco amarelo nas costas da mao
     tr('luva', cano, M.preto, [1.12, 1, 1.12]); B.mao.traverse(k => { if (k.isMesh) tr('luva', k, M.preto, [1.1, 1, 1.1]) })
