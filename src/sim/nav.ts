@@ -304,7 +304,7 @@ const station = (x0: number): Block[] => [
   // torres do turco VIP1000: fundacao de DAVIT.foundationZ ate 0,35 m por fora do pivo, 0,8 m no sentido proa-popa
   [x0 - DAVIT.towerX - 0.4, x0 - DAVIT.towerX + 0.4, DAVIT.foundationZ - 0.05, DAVIT.pivotZ + 0.35, -0.5, 0.6],
   [x0 + DAVIT.towerX - 0.4, x0 + DAVIT.towerX + 0.4, DAVIT.foundationZ - 0.05, DAVIT.pivotZ + 0.35, -0.5, 0.6],
-  [x0 + W80.x - 0.4, x0 + W80.x + 0.5, W80.z - 1.0, W80.z + 0.95, -0.5, 0.6],   // guincho W80, junto a torre de vante (NB5694)
+  [x0 + W80.x - 0.5, x0 + W80.x + 0.68, W80.z - 1.0, W80.z + 1.25, -0.5, 0.6],   // guincho W80, junto a torre de RE, com o braco do freio na face de vante (fotos de 11/12/2026)
 ]
 const B = DECK_B, A = DECK_A
 const mblock = (b: Block): Block => [b[0], b[1], mz(b[3]), mz(b[2]), b[4], b[5]]
@@ -319,7 +319,7 @@ const BLOCKS: Block[] = [
   ...BOTH, ...BOTH.map(mblock),
   ...COLETES.map((q): Block => { const a = q.n[0] ? 0.5 : 0.9, b = q.n[0] ? 0.9 : 0.5; return [q.c[0] - a, q.c[0] + a, q.c[1] - b, q.c[1] + b, q.y - 0.5, q.y + 0.6] }),
   ...[0, B4_X].flatMap((x): Block[] => [[x - 0.15, x + 1.65, -4.92, -3.92, -0.5, 0.6], [x - 0.15, x + 1.65, -BEAM + 3.92, -BEAM + 4.92, -0.5, 0.6],      // caixas de coletes sob o patamar de cada baleeira
-    [x + 3.52, x + 4.22, -4.11, -3.69, -0.5, 0.6], [x + 3.52, x + 4.22, -BEAM + 3.69, -BEAM + 4.11, -0.5, 0.6], [x - 4.22, x - 3.52, -3.51, -3.09, -0.5, 0.6], [x - 4.22, x - 3.52, -BEAM + 3.09, -BEAM + 3.51, -0.5, 0.6]]),      // patamares amarelos das trapas
+    [x + 3.52, x + 4.22, -4.11, -3.69, -0.5, 0.6], [x + 3.52, x + 4.22, -BEAM + 3.69, -BEAM + 4.11, -0.5, 0.6], [x - 3.05, x - 2.35, -3.51, -3.09, -0.5, 0.6], [x - 3.05, x - 2.35, -BEAM + 3.09, -BEAM + 3.51, -0.5, 0.6]]),      // patamares amarelos das trapas
     // caixas de coletes do Deck C (so desenhadas), sob o patamar da escada das baleeiras n. 4 e n. 3   // caixas de coletes
   [-17.0, XC, -5.0, -3.9, B - 0.5, B + 0.6],         // gaiola de tela (Deck B)
   // bercos das balsas (quina e trecho largo) e pilha da escada quebra-peito, nos dois bordos

@@ -21,7 +21,7 @@ import { J as JMP, SALTOS, destino } from './sim/jump'
 import { G as FG, PECAS, PICK, fireAct, firePrompt, fireVisor, resetFire, vestido } from './sim/fire'
 import { AB, ALARMES, NPE, PASSOS_PE, alarmeLiga, alarmePara, musterC, musterE, musterPick, musterPrompt, passo, resetMuster } from './sim/muster'
 import { MusterCrew } from './scene/Muster'
-import { BL, VISTAS_BAL, balB, balC, balE, balG, balM, balPrompt, balResumo, balX, resetBaleeiras } from './sim/baleeiras'
+import { BL, EB, VISTAS_BAL, balB, balC, balE, balG, balM, balPrompt, balResumo, balX, resetBaleeiras } from './sim/baleeiras'
 import { RS, VISTAS_BOTE, alturaAgua, rescueB, rescueC, rescueE, rescueM, rescuePrompt, resetRescue } from './sim/rescue'
 import { PASSOS_REB, T as TW, TOW, VISTAS_REB, nextTowView, resetTow, towAct, towHud, towKey, towPrompt, tug } from './sim/tow'
 import { DECK_A, DECK_B, placeName } from './sim/nav'
@@ -193,6 +193,10 @@ export default function App() {
     // auxilio de teste: ?gesto=point|reach|pump|both|pull|handle mantem as maos nesse gesto
     // auxilio de teste: ?vista=1..5 abre o bote de resgate nessa vista de camera
     const vq = Number(q.get('vista')); if (vq >= 1 && vq <= 5) setTimeout(() => { RS.view = vq as typeof RS.view }, 300)
+    // auxilio de teste: ?cabo=0 abre com o cabo de energia das quatro baleeiras desligado
+    // auxilio de teste: ?gatos=0 mostra os gatos abertos (alavanca embaixo) nas quatro baleeiras, sem soltar a manobra
+    if (q.get('gatos') === '0') setTimeout(() => EB.forEach(e => { e.hF = 0; e.hA = 0; e.cinta = 0 }), 700)
+    if (q.get('cabo') === '0') setTimeout(() => EB.forEach(e => { e.cabo = 0 }), 700)
     // auxilio de teste: ?escada=1 (sem a lona, enrolada), m (meio arriada) ou 2 (toda arriada)
     const eq = q.get('escada'); if (eq) setTimeout(() => LADS.forEach(l => { l.tarpT = 1; l.tarp = 1; l.out = eq === '2' ? LEN : eq === 'm' ? LEN * 0.3 : 0; l.done = eq === '2' }), 700)
     // auxilio de teste: ?salto=texto poe o tripulante no ponto da lista de saltos cujo nome contem o texto (modo livre)

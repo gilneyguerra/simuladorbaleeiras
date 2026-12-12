@@ -41,13 +41,14 @@ export function Avatar() {
   }, [])
   useFrame(() => {
     const k = M.tpK
-    o.visible = (k > 0.03 || RS.view > 0 || BL.view > 0) && !A.view && !TW.view && !LD.view && LD.desc < 0 && !RB.ext && R.step?.cam.frame !== 'boat'
+    const lb = LD.body                                                           // embarque na balsa pela escada quebra-peito, visto de fora
+    o.visible = !!lb || ((k > 0.03 || RS.view > 0 || BL.view > 0) && !A.view && !TW.view && !LD.view && LD.desc < 0 && !RB.ext && R.step?.cam.frame !== 'boat')
     if (!o.visible) return
     gear(IDS, FG.k, FG.visor)
     col.g.visible = AB.colete >= 2 || BL.colete === 3; col.estado(AB.colete >= 2 ? AB.colete : 4); ctr.g.visible = RS.ct >= 2; ctr.estado(RS.ct)
-    o.position.set(M.px, M.py + M.lift, -M.pz)                                  // a cena e espelhada em z; o boneco fica fora do espelho
+    if (lb) o.position.set(lb[0], lb[1], -lb[2]); else o.position.set(M.px, M.py + M.lift, -M.pz)                                  // a cena e espelhada em z; o boneco fica fora do espelho
     operarioPose(o, 0)
-    const J = o.userData.J, yaw = Math.atan2(Math.cos(M.yaw), -Math.sin(M.yaw)); o.rotation.y = yaw; J.yaw = yaw      // olha para onde o executante olha
+    const J = o.userData.J, my = lb ? lb[3] : M.yaw, yaw = Math.atan2(Math.cos(my), -Math.sin(my)); o.rotation.y = yaw; J.yaw = yaw      // olha para onde o executante olha
     // corrida: tronco inclinado, passada e bracos mais largos, cotovelos dobrados
     const corre = R.keys.run && M.walkAmp > 0.3 ? 1 : 0
     J.corre = (J.corre || 0) + (corre - (J.corre || 0)) * 0.15
@@ -55,7 +56,7 @@ export function Avatar() {
       J.perna.forEach(L => { L.quad.rotation.x *= 1 + 0.6 * c; L.joel.rotation.x *= 1 + 0.5 * c })
       J.braco.forEach(B => { B.omb.rotation.x *= 1 + 0.9 * c; B.cot.rotation.x += (-1.2 - B.cot.rotation.x) * c }) }
     // agachado: o quanto a camera desce em primeira pessoa
-    const c = Math.min(0.72, M.crouch)
+    const c = Math.min(0.72, lb ? lb[4] : M.crouch)
     if (c > 0.01) { const a = Math.acos(1 - c / 0.82)
       J.P.position.y -= c; J.P.rotation.x += 0.55 * Math.min(1, c / 0.5); J.H.rotation.x -= 0.35 * Math.min(1, c / 0.5)
       J.perna.forEach(L => { L.quad.position.y -= c; L.quad.rotation.x = -a * 1.05; L.joel.rotation.x = 2 * a; L.torn.rotation.x = -a * 0.95 }) }

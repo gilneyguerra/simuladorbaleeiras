@@ -27,13 +27,13 @@ import * as sfx from './sfx'
 const TX = DAVIT.towerX
 export interface Est { n: number; x: number; sb: boolean; pinF: number; pinA: number; kPinF: number; kPinA: number; lashF: number; lashA: number; kLF: number; kLA: number
   hatch: number; kHatch: number; bow: number; hF: number; hA: number; motor: boolean; livre: boolean; X: number; Z: number; psi: number; vel: number; hv: number; arf: number; bal: number
-  triF: number; triA: number; bomb: number; bombA: number; swing: number; drop: number; afloat: boolean; pullK: number; crank: 0 | 1 | 2; crankA: number; tl: number; tb: number }
-const nova = (n: number, x: number, sb: boolean): Est => ({ n, x, sb, hatch: 0, kHatch: 0, bow: 0, hF: 1, hA: 1, motor: false, livre: false, X: 0, Z: 0, psi: 0, vel: 0, hv: 0, arf: 0, bal: 0, pinF: 0, pinA: 0, kPinF: 0, kPinA: 0, lashF: 1, lashA: 1, kLF: 1, kLA: 1, triF: 0, triA: 0, bomb: 0, bombA: 0, swing: 0, drop: 0, afloat: false, pullK: 0, crank: 0, crankA: 0, tl: 0, tb: 0 })
+  triF: number; triA: number; bomb: number; bombA: number; swing: number; drop: number; afloat: boolean; pullK: number; crank: 0 | 1 | 2; crankA: number; tl: number; tb: number; cabo: number; cinta: number; ling: number }
+const nova = (n: number, x: number, sb: boolean): Est => ({ n, x, sb, hatch: 0, kHatch: 0, bow: 0, hF: 1, hA: 1, motor: false, livre: false, X: 0, Z: 0, psi: 0, vel: 0, hv: 0, arf: 0, bal: 0, pinF: 0, pinA: 0, kPinF: 0, kPinA: 0, lashF: 1, lashA: 1, kLF: 1, kLA: 1, triF: 0, triA: 0, bomb: 0, bombA: 0, swing: 0, drop: 0, afloat: false, pullK: 0, crank: 0, crankA: 0, tl: 0, tb: 0, cabo: 1, cinta: 1, ling: 0 })
 /** Bombordo: n. 2 (a vante) e n. 4 (a re). Boreste: n. 1 (a vante) e n. 3 (a re). */
 export const EB: Est[] = [nova(2, 0, false), nova(4, B4_X, false), nova(1, 0, true), nova(3, B4_X, true)]
 export type Zona = '' | 'pinF' | 'pinA' | 'vante' | 'trapA' | 'bomba' | 'punho' | 'botoeira' | 'caixa' | 'escot'
 export const BL = { sai: null as [number, number] | null, colete: 0 as 0 | 1 | 2 | 3, cxa: -1, dentro: -1, ix: 0, sent: false, dpsi: 0, c: false, est: -1, near: '' as Zona, pull: 0, e: false, mao: '' as '' | 'pinF' | 'pinA' | 'manivela', view: 0, tv: 0, tp: 0, gk: '', msg: '', bad: false, erros: 0 }
-export const VISTAS_BAL = ['', 'Pino de segurança do turco', 'Trapa lateral: gato de escape e olhal', 'Bomba manual do sistema hidráulico', 'Contrapeso do freio', 'Turco da baleeira', 'Baleeira', 'Botoeira: botão verde SUBIR', 'Manivela no motor do guincho', 'Gato de proa no moitão do turco', 'Gato de popa no moitão do turco']
+export const VISTAS_BAL = ['', 'Pino de segurança do turco', 'Trapa lateral: gato de escape e olhal', 'Bomba manual do sistema hidráulico', 'Contrapeso do freio', 'Turco da baleeira', 'Baleeira', 'Botoeira: botão verde SUBIR', 'Manivela no motor do guincho', 'Gato de proa no moitão do turco', 'Gato de popa no moitão do turco', 'Cabo de energia: plugue da extensão e tomada da baleeira', 'Alavanca de liberação dos gatos, trava e lingueta hidrostática']
 /** Ponto local da estacao (x a vante do meio dela, z a partir do costado para dentro, negativo) no referencial do simulador. */
 export const W = (q: Est, p: [number, number, number]): [number, number, number] => [q.x + p[0], p[1], q.sb ? -BEAM - p[2] : p[2]]
 /** Pose da baleeira de uma estacao, no referencial local dela; solta na agua, vale a posicao de navegacao. */
@@ -55,8 +55,8 @@ const TRI = (s: number, d = 0): [number, number, number] => [s * (TX - 1.3), 1.9
 const BOMBA = (a: number): [number, number, number] => [W80.x + W80.pump[0], W80.pump[1] + 0.12 + 0.38 * Math.sin(a), W80.z + W80.pump[2] - 0.38 * Math.cos(a) + 0.0]
 export const PUNHO: [number, number, number] = [6.2, 1.04, -0.2]
 export const ARM: [number, number, number] = [-2.0, 1.05, -7.7]
-const EIXO: [number, number, number] = [W80.x + 0.04, 1.02, W80.z - 0.42]
-const ZONAS: [Zona, number, number, number][] = [['caixa', 0.75, -5.65, 1.0], ['pinF', TX + 0.85, -3.0, 1.0], ['pinA', -(TX + 0.85), -3.0, 1.0], ['vante', W80.x, W80.z - 1.5, 0.95], ['trapA', -(TX - 1.3), -3.75, 1.0], ['bomba', W80.x - 0.95, W80.z + 0.15, 0.8], ['punho', 6.2, -0.95, 1.0], ['botoeira', ARM[0], -6.9, 1.3]]
+const EIXO: [number, number, number] = [W80.x - 0.04, 1.02, W80.z - 0.42]
+const ZONAS: [Zona, number, number, number][] = [['caixa', 0.75, -5.65, 1.0], ['pinF', TX + 0.85, -3.0, 1.0], ['pinA', -(TX + 0.85), -3.0, 1.0], ['vante', TX - 1.3, -3.75, 1.0], ['trapA', W80.x, W80.z - 1.5, 0.95], ['bomba', W80.x + 1.05, W80.z + 0.15, 0.8], ['punho', 6.2, -0.95, 1.0], ['botoeira', ARM[0], -6.9, 1.3]]
 /** Onde o executante fica em cada ponto (para os saltos do menu Equipamentos). */
 export const ZONA_XZ = (z: Zona): [number, number] => { const k = ZONAS.find(q => q[0] === z)!; return [k[1], k[2]] }
 const ok = (t: string) => { BL.msg = t; BL.bad = false }
@@ -73,20 +73,20 @@ export function balPrompt(): { nome: string; keys: string } | null {
   if (R.step?.kind !== 'free') return null
   if (BL.dentro >= 0) { const d = EB[BL.dentro], n = `Baleeira nº ${d.n}`, sob = d.livre && Math.hypot(d.X, d.Z - poseDe(1, 0, false).z) < 2.5 && Math.abs(d.vel) < 0.6
     if (BL.sent) return { nome: `${n} · posto do timoneiro, sob o domo de acrílico`, keys: d.livre ? `W: avante · S: ré · A e D: volante${sob ? ' · embaixo dos cabos: levante (X) e reconecte os gatos na proa e na popa' : ''} · M: motor · X: levantar`
-      : `${d.motor ? '' : 'M: partida do motor · '}${d.afloat ? 'C: abrir os gatos (alavanca de liberação) · E (segurar): pedir o içamento' : estivada(d) ? 'Espaço (segurar): puxar a alça interna, leve: rebate o turco · F (segurar): com força: arria' : 'Espaço e F (segurar): alça interna · E (segurar): pedir o içamento'} · X: levantar` }
+      : `${d.motor ? '' : 'M: partida do motor · '}${d.afloat ? `C: ${d.cinta ? 'retirar a cinta de segurança da alavanca de liberação' : !d.ling ? 'levantar a lingueta hidrostática' : 'puxar a alavanca de liberação toda para baixo (abre os gatos)'} · E (segurar): pedir o içamento` : estivada(d) ? 'Espaço (segurar): puxar a alça interna, leve: rebate o turco · F (segurar): com força: arria' : 'Espaço e F (segurar): alça interna · E (segurar): pedir o içamento'} · X: levantar` }
     if (BL.ix > IX1 - 0.6) return { nome: `${n} · escotilha de proa`, keys: `E: ${d.bow ? 'fechar' : 'abrir'} a escotilha de proa${d.bow ? (d.hF ? ' · C: ver o gato de proa no moitão' : ' · C: reconectar o gato de proa ao moitão') : ''} · S: voltar` }
     if (BL.ix < IX0 + 0.6) return { nome: `${n} · popa: posto do timoneiro e portas de ré`, keys: `E: sentar no posto do timoneiro · C: ${d.hA ? 'ver o gato de popa no moitão' : 'reconectar o gato de popa ao moitão'} · W: ir para vante` }
     return { nome: `${n} · corredor`, keys: `W: para a proa · S: para a popa${Math.abs(BL.ix - IXH) < 0.7 ? ' · B: desembarcar pela escotilha lateral' : ''}` } }
   const q = est(); if (!q || !BL.near) return null
   const b = `Baleeira nº ${q.n}`
   if (BL.near === 'caixa') return { nome: `${b} · caixa de coletes salva-vidas`, keys: BL.colete === 3 ? 'E: tirar o colete e guardar na caixa' : BL.cxa !== BL.est ? 'E: abrir a caixa de coletes' : BL.colete === 0 ? 'E: pegar um colete · C: fechar a tampa' : 'E: vestir o colete e fechar as fivelas' }
-  if (BL.near === 'escot') return { nome: `${b} · escotilha lateral de acesso`, keys: `E: ${q.hatch ? 'fechar' : 'abrir'} a escotilha${q.hatch ? ' · B: embarcar' : ''}` }
+  if (BL.near === 'escot') return { nome: `${b} · escotilha lateral de acesso`, keys: `E: ${q.hatch ? 'fechar' : 'abrir'} a escotilha${q.hatch ? ' · B: embarcar' : ''} · C: ${q.cabo ? 'desligar' : 'ligar'} o cabo de energia` }
   if (BL.near === 'pinF' || BL.near === 'pinA') { const k = BL.near === 'pinF' ? q.pinF : q.pinA
     return { nome: `${b} · pino de segurança do turco de ${lado(BL.near)}`, keys: BL.mao === BL.near ? 'E: inserir o pino nos 3 olhais da torre' : k ? 'E: tirar o pino dos 3 olhais e guardar no suporte' : 'E: pegar o pino no suporte' } }
-  if (BL.near === 'trapA') return { nome: `${b} · trapa lateral de ré`, keys: q.lashA ? 'Espaço (segurar): puxar o triângulo amarelo' : 'E: subir no patamar amarelo e reencaixar o gato no olhal lateral' }
-  if (BL.near === 'vante') { const t = q.lashF ? 'Espaço (segurar): puxar o triângulo amarelo da trapa de vante' : q.crank === 2 ? 'Espaço (segurar): girar a manivela no sentido horário' : 'G: subir no patamar amarelo e reencaixar o gato da trapa de vante'
+  if (BL.near === 'vante') return { nome: `${b} · trapa lateral de vante`, keys: q.lashF ? 'Espaço (segurar): puxar o triângulo amarelo' : 'E: subir no patamar amarelo e reencaixar o gato no olhal lateral' }
+  if (BL.near === 'trapA') { const t = q.lashA ? 'Espaço (segurar): puxar o triângulo amarelo da trapa de ré' : q.crank === 2 ? 'Espaço (segurar): girar a manivela no sentido horário' : 'G: subir no patamar amarelo e reencaixar o gato da trapa de ré'
     const m = q.crank === 2 ? 'E: retirar a manivela' : BL.mao === 'manivela' ? 'E: encaixar a manivela no adaptador amarelo do motor · C: guardar no suporte' : 'E: pegar a manivela vermelha'
-    return { nome: `${b} · trapa de vante e manivela do guincho`, keys: `${t} · ${m}` } }
+    return { nome: `${b} · trapa de ré e manivela do guincho`, keys: `${t} · ${m}` } }
   if (BL.near === 'bomba') return { nome: `${b} · bomba manual do sistema hidráulico`, keys: q.bomb >= 6 ? 'Sistema rígido: pressurizado' : `Espaço (segurar): bombear a alavanca (${q.bomb} de 6)` }
   if (BL.near === 'punho') return { nome: `${b} · cabo de acionamento externo`, keys: 'Espaço (segurar): puxar o triângulo vermelho para cima, leve: rebate o turco · F (segurar): puxar com força: arria' }
   return { nome: `${b} · botoeira de içamento`, keys: 'E (segurar): botão verde SUBIR' }
@@ -113,7 +113,7 @@ export function balE(down: boolean): boolean {
   if (!down) return false
   if (BL.near === 'escot') { if (q.afloat || q.drop > 0.3) { erro('A baleeira não está na altura da plataforma.'); return true }
     q.hatch = q.hatch ? 0 : 1; sfx.clunk(); ok(q.hatch ? 'Escotilha lateral aberta. Embarque (B).' : 'Escotilha lateral fechada.'); return true }
-  if (BL.near === 'trapA' && !q.lashA) { relash(q, false); return true }
+  if (BL.near === 'vante' && !q.lashF) { relash(q, true); return true }
   if (BL.near === 'pinF' || BL.near === 'pinA') { const f = BL.near === 'pinF', k = f ? q.pinF : q.pinA
     if (BL.mao === BL.near) {
       if (q.swing > 0.001 || q.drop > 0.001) { erro('O turco está fora do batente: os 3 olhais só se alinham com a baleeira estivada.'); return true }
@@ -122,7 +122,7 @@ export function balE(down: boolean): boolean {
     else if (BL.mao) erro('Suas mãos estão ocupadas: guarde primeiro o que está segurando.')
     else { BL.mao = BL.near; sfx.clunk(); ok('Pino na mão. Aponte para os 3 olhais da lateral da torre e insira (E).') }
     return true }
-  if (BL.near === 'vante') {
+  if (BL.near === 'trapA') {
     if (q.crank === 2) { q.crank = 0; BL.mao = 'manivela'; sfx.clunk(); ok('Manivela retirada. Guarde no suporte (C): ela nunca fica encaixada no motor.') }
     else if (BL.mao === 'manivela') { q.crank = 2; BL.mao = ''; sfx.clunk(); vista(8, 2.2); ok('Manivela encaixada: a ponta entrou no eixo interno do motor. Segure Espaço para girar no sentido horário.') }
     else if (BL.mao) erro('Suas mãos estão ocupadas: guarde primeiro o que está segurando.')
@@ -134,26 +134,37 @@ export function balE(down: boolean): boolean {
 export function balC(down = true): boolean {
   if (R.step?.kind !== 'free') return false
   if (BL.dentro >= 0) { const d = EB[BL.dentro]; if (!down) return true
-    if (BL.sent) { if (d.afloat && !d.livre && d.hF && d.hA) { d.hF = 0; d.hA = 0; d.livre = true; d.X = 0; d.Z = poseDe(d.swing, d.drop, true).z; d.psi = 0; d.vel = 0; d.hv = 0; sfx.clunk(); ok(d.motor ? 'Gatos abertos: baleeira livre. Afaste-se do navio (W avante, A e D no volante).' : 'Gatos abertos, mas o motor está parado: dê a partida (M).') } else erro(d.livre ? 'Os gatos já estão abertos.' : 'Os gatos só abrem com a baleeira na água.'); return true }
+    // liberacao dos gatos KH6.5 (manual, 6.1): so com a baleeira na agua a lingueta hidrostatica aparece na trava da alavanca;
+    // ai se tira a cinta de seguranca, levanta-se a lingueta com a mao e puxa-se a alavanca toda para baixo
+    if (BL.sent && !d.livre && !d.afloat) { vista(12, 3); erro('A lingueta hidrostática não apareceu na trava da alavanca: a baleeira não está na água e a liberação normal dos gatos fica bloqueada.'); return true }
+    if (BL.sent && !d.livre && d.cinta) { d.cinta = 0; sfx.clunk(); vista(12, 3); ok('Cinta de segurança retirada da alavanca. A lingueta hidrostática está à vista, na zona verde: levante-a (C).'); return true }
+    if (BL.sent && !d.livre && !d.ling) { d.ling = 1; sfx.clunk(); vista(12, 3); ok('Lingueta levantada com a mão: o gancho da alavanca destravou. Puxe a alavanca toda para baixo (C).'); return true }
+    if (BL.sent) { if (d.afloat && !d.livre && d.hF && d.hA) { vista(12, 2.5); d.hF = 0; d.hA = 0; d.livre = true; d.X = 0; d.Z = poseDe(d.swing, d.drop, true).z; d.psi = 0; d.vel = 0; d.hv = 0; sfx.clunk(); ok(d.motor ? 'Gatos abertos: baleeira livre. Afaste-se do navio (W avante, A e D no volante).' : 'Gatos abertos, mas o motor está parado: dê a partida (M).') } else erro(d.livre ? 'Os gatos já estão abertos.' : 'Os gatos só abrem com a baleeira na água.'); return true }
     const proa = BL.ix > IX1 - 0.6, popa = BL.ix < IX0 + 0.6
     if (proa && !d.bow) { erro('Abra primeiro a escotilha de proa (E).'); return true }
     if (proa || popa) { vista(proa ? 9 : 10, 3.2)
       const lig = proa ? d.hF : d.hA
       if (lig) ok(`Gato de ${proa ? 'proa' : 'popa'} conectado ao moitão do turco.`)
       else if (d.livre && Math.hypot(d.X, d.Z - poseDe(1, 0, false).z) < 2.5 && Math.abs(d.vel) < 0.6) { if (proa) d.hF = 1; else d.hA = 1; sfx.clunk()
-        if (d.hF && d.hA) { d.livre = false; d.vel = 0; d.hv = 0; d.arf = 0; d.bal = 0; ok('Os dois gatos estão conectados: baleeira presa aos cabos. No posto do timoneiro, peça o içamento (E).') } else ok(`Gato de ${proa ? 'proa' : 'popa'} reconectado ao moitão. Falta o de ${proa ? 'popa' : 'proa'}.`) }
+        if (d.hF && d.hA) { d.livre = false; d.vel = 0; d.hv = 0; d.arf = 0; d.bal = 0; d.cinta = 1; d.ling = 0; ok('Os dois gatos estão conectados, com a alavanca engatada na trava e a cinta de segurança recolocada: baleeira presa aos cabos. No posto do timoneiro, peça o içamento (E).') } else ok(`Gato de ${proa ? 'proa' : 'popa'} reconectado ao moitão. Falta o de ${proa ? 'popa' : 'proa'}.`) }
       else erro('Para reconectar, a baleeira precisa estar parada embaixo dos cabos de queda, junto ao costado.') }
     return true }
   if (BL.near === 'caixa' && BL.cxa === BL.est && down) { BL.cxa = -1; sfx.clunk(); return true }
-  const q = est(); if (!q || BL.mao !== 'manivela' || BL.near !== 'vante' || R.step?.kind !== 'free') return false
+  // cabo de energia (42 V): a extensao chega pelo guarda-corpo da plataforma e fica ligada na tomada ao lado da escotilha
+  if (BL.near === 'escot' && BL.est >= 0 && R.step?.kind === 'free') { const e = EB[BL.est]; if (!down) return true
+    if (BL.colete < 3) { erro('Antes de tudo: vista o colete salva-vidas. A caixa laranja fica sob o patamar da escada de embarque.'); return true }
+    if (!e.cabo && !estivada(e)) { erro('O cabo de energia só alcança a tomada com a baleeira estivada.'); return true }
+    e.cabo = e.cabo ? 0 : 1; sfx.clunk(); vista(11, 2.8)
+    ok(e.cabo ? 'Plugue da extensão ligado na tomada da baleeira: baterias em carga (42 V).' : 'Cabo de energia desligado: o plugue fica pendurado no guarda-corpo da plataforma.'); return true }
+  const q = est(); if (!q || BL.mao !== 'manivela' || BL.near !== 'trapA' || R.step?.kind !== 'free') return false
   q.crank = 0; BL.mao = ''; sfx.clunk(); ok('Manivela guardada no suporte da base do guincho.'); return true
 }
 function relash(q: Est, f: boolean) {
   if (!estivada(q)) { erro('A trapa só volta ao olhal com a baleeira estivada no batente.'); return }
   if (f) q.lashF = 1; else q.lashA = 1; sfx.clunk(); vista(2, 2.6); ok(`Do patamar amarelo, o gato da trapa de ${f ? 'vante' : 'ré'} foi reencaixado no olhal lateral da baleeira.`)
 }
-/** Tecla G junto ao guincho: reencaixar a trapa de vante (a tecla E ali e da manivela). */
-export function balG(): boolean { const q = est(); if (!q || BL.near !== 'vante' || q.lashF || BL.colete < 3 || R.step?.kind !== 'free') return false; relash(q, true); return true }
+/** Tecla G junto ao guincho: reencaixar a trapa de re (a tecla E ali e da manivela). */
+export function balG(): boolean { const q = est(); if (!q || BL.near !== 'trapA' || q.lashA || BL.colete < 3 || R.step?.kind !== 'free') return false; relash(q, false); return true }
 /** Tecla B: embarcar pela escotilha lateral, ou desembarcar. */
 export function balB(): boolean {
   if (R.step?.kind !== 'free') return false
@@ -179,20 +190,22 @@ export function corteBal(): [[number, number, number], [number, number, number]]
   switch (BL.view) {
     case 1: return c([s * (TX + 1.2), 1.9, DAVIT.pivotZ + 0.6], [s * (TX + 0.2), 1.5, DAVIT.pivotZ - 0.22])
     case 2: return c([s * (TX - 1.9), 2.35, DAVIT.pivotZ - 1.7], [s * (TX - 1.2), 2.45, DAVIT.pivotZ - 0.3])
-    case 3: return c([W80.x - 1.55, 1.55, W80.z - 0.75], [W80.x - 0.45, 1.2, W80.z + 0.35])
-    case 4: return c([W80.x - 1.75, 1.1, W80.z - 0.55], [W80.x - 0.6, 0.85, W80.z + 0.69])
+    case 3: return c([W80.x + 1.75, 1.55, W80.z - 0.75], [W80.x + 0.5, 1.2, W80.z + 0.45])
+    case 4: return c([W80.x + 3.4, 1.08, W80.z + 1.0], [W80.x + 0.575, 0.84, W80.z + 0.72])      // como ve quem puxa o triangulo na proa, de frente para a popa
     case 5: return c([-1.6, 3.9, -7.3], [1.6, 3.3, p.headZ])
     case 6: return c([TX + 3.4, Math.max(1.9, p.keelY + 3.4), p.z + 7.5], [0, p.keelY + 1.2, p.z])
     case 7: return c([ARM[0] + 0.85, 1.5, ARM[2] + 1.05], [ARM[0] + 0.05, 1.2, ARM[2] + 0.1])
+    case 12: return [noBarco(q, -4.5, 2.3, -0.95), noBarco(q, -4.78, 1.98, 0.1)]
+    case 11: return c([0.2, p.keelY + 2.2, p.z - 2.3], [-0.62, p.keelY + 1.9, p.z - 1.42])
     case 9: return [noBarco(q, TX - 2.3, BOAT.hookY + 0.75, -0.9), noBarco(q, TX, BOAT.hookY + 0.15, 0)]
     case 10: return [noBarco(q, -TX + 2.3, BOAT.hookY + 0.75, -0.9), noBarco(q, -TX, BOAT.hookY + 0.15, 0)]
-    default: return c([W80.x - 0.55, 1.55, W80.z - 1.75], [EIXO[0], EIXO[1], EIXO[2]])
+    default: return c([W80.x + 0.55, 1.55, W80.z - 1.75], [EIXO[0], EIXO[1], EIXO[2]])
   }
 }
 export function stepBaleeiras(dt: number) {
   const livre = R.step?.kind === 'free'
   if (!livre) {      // manobras guiadas antigas (so por endereco): a estacao da n. 2 acompanha o estado delas
-    const q = EB[0]; Object.assign(q, { swing: M.swing, drop: M.drop, afloat: M.afloat, pullK: M.pullK, kPinF: S.pin, kPinA: S.pin, kLF: S.lashF, kLA: S.lashA, crankA: M.crankA, crank: R.step?.id === 'm1-manivela' ? 2 : 0,
+    const q = EB[0]; Object.assign(q, { swing: M.swing, drop: M.drop, afloat: M.afloat, pullK: M.pullK, kPinF: S.pin, kPinA: S.pin, kLF: S.lashF, kLA: S.lashA, crankA: M.crankA, crank: R.step?.id === 'm1-manivela' ? 2 : 0, cabo: S.cable > 0.5 ? 1 : 0,
       triF: R.step?.goal === 'lashF' ? M.pullK * 0.28 : 0, triA: R.step?.goal === 'lashA' ? M.pullK * 0.28 : 0, bombA: M.gesture === 'pump' && R.step?.id !== 'm1-manivela' ? 0.3 * Math.sin((M.time - M.gestureT0) * 7) : 0 })
     BL.est = -1; BL.near = ''; BL.view = 0; return
   }
@@ -223,7 +236,7 @@ export function stepBaleeiras(dt: number) {
   let gk = ''
   // arriar: pelo triangulo vermelho do conves ou, de dentro, pela alca do cabo de acionamento interno
   const arria = (q: Est, P: number, dentro: boolean) => {
-    const falta = q.kPinF > 0.5 || q.pinF ? 'o pino de segurança do turco de vante está nos olhais (ele só é usado em manutenção)' : q.kPinA > 0.5 || q.pinA ? 'o pino de segurança do turco de ré está nos olhais (ele só é usado em manutenção)' : q.lashF ? 'a trapa lateral de vante ainda está passada' : q.lashA ? 'a trapa lateral de ré ainda está passada' : q.bomb < 6 ? 'o sistema hidráulico não foi pressurizado na bomba manual' : q.crank === 2 ? 'a manivela está encaixada no motor do guincho' : dentro && !q.motor ? 'o motor da baleeira não foi ligado (M)' : dentro && q.hatch ? 'a escotilha lateral está aberta' : ''
+    const falta = q.kPinF > 0.5 || q.pinF ? 'o pino de segurança do turco de vante está nos olhais (ele só é usado em manutenção)' : q.kPinA > 0.5 || q.pinA ? 'o pino de segurança do turco de ré está nos olhais (ele só é usado em manutenção)' : q.lashF ? 'a trapa lateral de vante ainda está passada' : q.lashA ? 'a trapa lateral de ré ainda está passada' : q.bomb < 6 ? 'o sistema hidráulico não foi pressurizado na bomba manual' : q.crank === 2 ? 'a manivela está encaixada no motor do guincho' : q.cabo ? 'o cabo de energia ainda está ligado na tomada da baleeira' : dentro && !q.motor ? 'o motor da baleeira não foi ligado (M)' : dentro && q.hatch ? 'a escotilha lateral está aberta' : ''
     if (falta && q.swing < 1 && !q.afloat) { if (!dentro) vista(4, 0.6); erro(`Passo esquecido: ${falta}. A baleeira não pode sair.`); return }
     if (q.afloat) { ok(dentro ? 'A baleeira está na água. Abra os gatos (C).' : 'A baleeira está na água.'); return }
     BL.tp += dt
@@ -266,14 +279,14 @@ export function stepBaleeiras(dt: number) {
     // trapas: puxar o triangulo amarelo por cerca de 1 s abre o gato de escape
     const trap = (f: boolean) => { if ((f ? q.lashF : q.lashA) && P) { gk = f ? 'triF' : 'triA'; vista(2, 1.6); q.tl += dt
         if (q.tl > 1.1) { if (f) q.lashF = 0; else q.lashA = 0; q.tl = 0; sfx.clunk(); ok(`Gato de escape aberto: o gancho saiu do olhal soldado no verdugo e a trapa de ${f ? 'vante' : 'ré'} ficou pendurada no braço do turco.`) } } else q.tl = Math.max(0, q.tl - dt * 2) }
-    if (zn === 'trapA') trap(false)
-    if (zn === 'vante') {
-      if (q.crank === 2 && P && !q.lashF) {      // manivela: sentido horario, ultimos 15 cm
+    if (zn === 'vante') trap(true)
+    if (zn === 'trapA') {
+      if (q.crank === 2 && P && !q.lashA) {      // manivela: sentido horario, ultimos 15 cm
         gk = 'maniv'; vista(8, 0.8)
         if (q.drop > 0.001 || q.afloat || q.swing > K15 + 0.002) erro('A manivela só serve para o fim do recolhimento, com a baleeira parada no fim de curso (a cerca de 15 cm do batente).')
         else if (q.swing <= 0) ok('A baleeira já está encostada no batente. Retire a manivela (E) e guarde no suporte.')
         else { q.crankA += dt * 5; q.swing = Math.max(0, q.swing - (K15 * dt) / 8); ok(q.swing <= 0 ? 'Baleeira encostada no batente: recolhimento completo. Retire a manivela (E) e guarde no suporte.' : `Girando a manivela no sentido horário: faltam ${Math.round((q.swing / K15) * 15)} cm.`) }
-      } else trap(true)
+      } else trap(false)
     }
     // bomba manual: cada bombada leva cerca de 0,9 s
     if (zn === 'bomba' && P) { gk = 'bomba'; vista(3, 1.2)

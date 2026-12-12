@@ -16,6 +16,7 @@ import uPolias from '../modelos/casa-polias-dupla.glb?url'
 import uPoliaAj from '../modelos/polia-ajustavel.glb?url'
 import uSa35 from '../modelos/turco-sa35.glb?url'
 import uW50 from '../modelos/guincho-w50rs.glb?url'
+import uCabo from '../modelos/cabo-de-energia.glb?url'
 import uArm from '../modelos/armario-botoeira.glb?url'
 import uPunho from '../modelos/punho-cabo-remoto.glb?url'
 import uRold from '../modelos/roldana-conves.glb?url'
@@ -23,15 +24,15 @@ import uEscada from '../modelos/escada-quebra-peito.glb?url'
 import uTrip from '../modelos/tripulante.glb?url'
 import uTripLeve from '../modelos/tripulante-leve.glb?url'
 
-const URLS = { baleeira: uBaleeira, bote: uBote, turco: uTurco, moitao: uMoitao, guincho: uGuincho, polias: uPolias, poliaAj: uPoliaAj, sa35: uSa35, w50: uW50, armario: uArm, punho: uPunho, roldana: uRold }
+const URLS = { baleeira: uBaleeira, bote: uBote, turco: uTurco, moitao: uMoitao, guincho: uGuincho, polias: uPolias, poliaAj: uPoliaAj, sa35: uSa35, w50: uW50, armario: uArm, punho: uPunho, roldana: uRold, cabo: uCabo }
 export type NomeModelo = keyof typeof URLS
 /** Nos moveis de cada modelo (nomes dados no CAD). */
 const MOVEIS: Record<NomeModelo, string[]> = {
-  baleeira: ['ESCOTILHA_LATERAL', 'GATO_VANTE_LINGUA', 'GATO_RE_LINGUA', 'TRAVAS_DOS_GATOS', 'ESLINGA_DE_MANUTENCAO', 'PLUGUE_DE_CARGA', 'HELICE', 'ALAVANCA_DE_LIBERACAO', 'LINGUETA_HIDROSTATICA', 'PUNHO_CABO_REMOTO', 'PORTA_DE_RE_BB', 'PORTA_DE_RE_BE', 'TETO_E_TORREdomo_de_acrilico', 'TETO_E_TORREescotilha_de_vante', 'TETO_E_TORREpunho_escotilha_de_vante'],
+  baleeira: ['ESCOTILHA_LATERAL', 'GATO_VANTE_LINGUA', 'GATO_RE_LINGUA', 'TRAVA_DE_TORCAO_VANTE', 'TRAVA_DE_TORCAO_RE', 'CINTA_DE_SEGURANCA', 'ESLINGA_DE_MANUTENCAO', 'HELICE', 'ALAVANCA_DE_LIBERACAO', 'LINGUETA_HIDROSTATICA', 'PUNHO_CABO_REMOTO', 'PORTA_DE_RE_BB', 'PORTA_DE_RE_BE', 'TETO_E_TORREdomo_de_acrilico', 'TETO_E_TORREescotilha_de_vante', 'TETO_E_TORREpunho_escotilha_de_vante'],
   turco: ['BRACO_PRINCIPAL', 'BRACO_SUPERIOR', 'TIRANTE', 'PINO_SEGURANCA', 'PEIA', 'TRIANGULO_DA_PEIA', 'BATENTE'],
   guincho: ['TAMBOR', 'ALAVANCA_DO_FREIO', 'ALAVANCA_DA_BOMBA', 'ESTRUTURAmanivela_haste', 'ESTRUTURAmanivela_braco', 'ESTRUTURAmanivela_punho'],      // a manivela guardada fica solta: some do suporte quando o executante a pega
   sa35: ['BRACO'], w50: ['TAMBOR', 'CONTRAPESO'],
-  bote: [], moitao: [], polias: [], poliaAj: [], armario: ['PORTA'], punho: [], roldana: [],
+  bote: [], moitao: [], polias: [], poliaAj: [], armario: ['PORTA'], punho: [], roldana: [], cabo: ['PLUGUE_LIGADO', 'PLUGUE_SOLTO', 'TEXTO_42V', 'TEXTO_42V_ESPELHADO'],
 }
 const base: Partial<Record<NomeModelo, THREE.Group>> = {}
 

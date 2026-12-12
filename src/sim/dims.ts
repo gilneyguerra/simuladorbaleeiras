@@ -57,12 +57,16 @@ export const DAVIT = {
   hookStowedY: 3.11,          // NB5694: gato da baleeira estivada a 3,11 m do conves (quilha a 1,38 m)
 }
 
-/** Guincho W 80 LLD (NB5694 e NB5714): junto a torre de VANTE, eixo dos tambores atravessado, bloco do freio para fora.
+/** Guincho W 80 LLD (NB5714): eixo dos tambores atravessado, bloco do freio para fora.
+ *  Gilney, 11/12/2026 (fotos de bordo): o guincho, o motor e o contrapeso ficam perto da POPA da baleeira, junto a torre de RE;
+ *  o triangulo do cabo de acionamento fica na PROA. Antes o NB5694 tinha sido lido com o guincho junto a torre de vante.
+ *  PROVISORIO: a distancia a torre de re (os mesmos 1,29 m do desenho, espelhados).
  *  x: eixo dos tambores; z: meio da base; y: eixo dos tambores acima do conves (com a fundacao N83839). */
-export const W80 = { x: BOAT.hookDist / 2 - 1.29, z: -2.57 - 0.065, axisY: 0.47,
+export const W80 = { x: -(BOAT.hookDist / 2 - 1.29), z: -2.57 - 0.065, axisY: 0.47,
   // pontos no referencial do guincho (x a vante, z para fora): pivo do braco do freio e bomba manual
   // braco do freio (detalhe WINCHBRAKE, Gilney 11/12/2026): suporte na face de re do bloco, a 0,80 m do conves
-  lever: [-0.262, 0.80, 0.69] as [number, number, number], pump: [-0.502, 1.19, 0.60] as [number, number, number] }
+  // braco do freio (fotos de 11/12/2026): na face de VANTE do bloco, atravessado, contrapeso para o lado do mar
+  lever: [0.575, 0.80, 0.50] as [number, number, number], pump: [0.502, 1.19, 0.60] as [number, number, number] }
 
 /** Plataforma de embarque: piso na altura da soleira da escotilha lateral (quilha a 1,38 m + 1,30 m). PROVISORIO: o desenho
  *  da plataforma (yard supply) nao esta no Final Drawings. */
@@ -97,7 +101,7 @@ export const DADOS: Dado[] = [
   { item: 'Eslinga de manutenção (hanging-off)', valor: 'Esticador de barra com uma manilha em cada ponta, do olhal do braço superior do turco ao olhal do conjunto do gato, a vante e a ré', fonte: 'Final Drawings p. 33 (NC1418A) e Gilney, 08/12/2026' },
   { item: 'Botoeira de içamento', valor: 'EM.STOP vermelho em cima, UP verde embaixo; 74 x 141 x 59 mm', fonte: 'Final Drawings p. 36 (83101)' },
   { item: 'Geometria do turco (4 barras)', valor: 'Braço principal de 3,99 m, de -2° a 55° da vertical; cabeça a 4,14 m estivado e a 4,45 m para fora do eixo rebatido; gato estivado a 3,11 m do convés', fonte: 'Medida por escala no NB5694 (p. 21) e no NB5674 (p. 23); os desenhos não cotam esses pontos', provisorio: true },
-  { item: 'Guincho W80', valor: 'Junto à torre de vante, 1,29 m a ré dela; eixo dos tambores atravessado, bloco do freio para o costado; cabo de ré pelo convés até a torre de ré; cabo remoto da baleeira pela torre de ré', fonte: 'Final Drawing p. 21-22 (NB5694, NB5712), 25 (N73770), 30-31 (NB5672, NB5714)' },
+  { item: 'Guincho W80', valor: 'Junto à torre de ré, 1,29 m a vante dela (fotos de bordo de 11/12/2026); eixo dos tambores atravessado, bloco do freio para o costado; cabo de ré pelo convés até a torre de ré; cabo remoto da baleeira pela torre de ré', fonte: 'Final Drawing p. 21-22 (NB5694, NB5712), 25 (N73770), 30-31 (NB5672, NB5714)' },
   { item: 'Altura da plataforma de embarque', valor: '2,65 m', fonte: 'Soleira da escotilha com a baleeira estivada (NB5694 e NB5680); o desenho da plataforma não está no arquivo', provisorio: true },
   { item: 'Cintos de segurança e arranjo dos assentos', valor: 'Cadarço azul e laranja alternado, preso em dois ganchos altos e junto ao assento; interior branco; 44 assentos desenhados', fonte: 'Foto de referência enviada por Gilney (foto de banco de imagens, não da baleeira nº 2). O arranjo dos 90 assentos está no desenho N13074 (p. 9), não disponível', provisorio: true },
   { item: 'Rota de fuga: sequência dos pontos', valor: 'Baleeiras 2 e 4 (Deck C), escada a ré da baleeira 4, balsas a vante do pé da escada (Deck B), escada para o Deck A sob a primeira, bote de resgate a ré (Deck A); tudo a bombordo', fonte: 'Guia de movimentação pelas rotas de fuga e escadas (fotos de bordo) e respostas de Gilney em 06/12/2026' },

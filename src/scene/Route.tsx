@@ -2,7 +2,7 @@ import { pecasDaEscada } from './modelos'
 import { RescueStation } from './RescueSt'
 import { useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { B as RB, C, HZ, RAFTS, RZ, base, hookAnim, hx, inflate, launched, pinOut, raftPos, shk, tugPoint, type Raft as RaftSt } from '../sim/raft'
+import { B as RB, C, HZ, RAFTS, RZ, balsaXZ, base, hookAnim, hx, inflate, launched, pinOut, raftPos, shk, tugPoint, type Raft as RaftSt } from '../sim/raft'
 import { LADS, LADX, LADZ, LEN } from '../sim/ladder'
 import { M } from '../sim/state'
 import { WATER_Y } from '../sim/dims'
@@ -207,12 +207,13 @@ function LiveRaft({ r }: { r: RaftSt }) {
     // casulo abrindo em duas metades e balsa crescendo
     for (const [h, sg] of [[shA, 1], [shB, -1]] as const) { h.current.visible = k > 0.02 && k < 0.6; h.current.position.set(RX + sg * (0.3 + k * 4), p.y - k * 0.3, p.z); h.current.rotation.set(0, sg > 0 ? -Math.PI / 2 : Math.PI / 2, k * 2 * sg) }
     infl.current.visible = k > 0.02; infl.current.scale.set(0.15 + 0.85 * k, 0.1 + 0.9 * e((k - 0.25) / 0.75), 0.15 + 0.85 * k)
-    infl.current.position.set(RX, WATER_Y + 0.25 + 0.08 * Math.sin(M.time * 1.3 + r.n), p.z)
+    const [bx, bz] = balsaXZ(r, p.z)                           // trazida ao pe da escada quebra-peito na hora do embarque
+    infl.current.position.set(RX + bx - r.x, WATER_Y + 0.25 + 0.08 * Math.sin(M.time * 1.3 + r.n), bz)
     // boca (cabo vermelho): da manilha no berco para dentro do casulo; depois do lancamento, ate a balsa na agua
     const out = launched(r), g = tugPoint(r), edge = [RX, B + 0.47, RZ + 1.95]
     l2.current.visible = l3.current.visible = out
     if (!out) seg(l1.current, SHK, [HX - 0.06, RY - 0.33, RZ - 0.12])
-    else { seg(l1.current, SHK, g); seg(l2.current, g, edge); seg(l3.current, edge, [RX, p.y + 0.2 + 0.25 * k, p.z - 1.55 * k]) }   // inflada: a boca chega na borda da balsa, ao lado da entrada
+    else { seg(l1.current, SHK, g); seg(l2.current, g, edge); seg(l3.current, edge, [RX + bx - r.x, p.y + 0.2 + 0.25 * k, bz - 1.55 * k * (1 - 0.6 * (bz < p.z ? (p.z - bz) / Math.max(0.01, p.z - 1.95) : 0))]) }   // inflada: a boca chega na borda da balsa, ao lado da entrada
   })
   const INOX = '#c9ccd0', RED = '#c8202a', FITA = '#cdbf9f'
   const ix = (c = INOX) => <meshStandardMaterial color={c} roughness={0.35} metalness={0.6} />

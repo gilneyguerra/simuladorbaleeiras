@@ -30,12 +30,12 @@ function label(lines: string[], flip = true, w = 2048, h = 256) {
 }
 
 
-export function Lifeboat({ fixed }: { fixed?: { name: string; sb?: boolean; pos: () => [number, number, number, number, number, number]; k0: number; z0: number; hatch: () => number; bow: () => number; luz: () => boolean; pull: () => number; hooks: () => number; so?: 'livre' } } = {}) {
+export function Lifeboat({ fixed }: { fixed?: { name: string; sb?: boolean; pos: () => [number, number, number, number, number, number]; k0: number; z0: number; hatch: () => number; bow: () => number; luz: () => boolean; pull: () => number; hooks: () => number; agua: () => boolean; cinta: () => boolean; so?: 'livre' } } = {}) {
   const mdl = useMemo(() => {
     const m = modelo('baleeira')
-    return { raiz: m.raiz, hatch: m.no('ESCOTILHA_LATERAL'), fpd: m.no('TRAVAS_DOS_GATOS'), pend: m.no('ESLINGA_DE_MANUTENCAO'),
+    return { raiz: m.raiz, hatch: m.no('ESCOTILHA_LATERAL'), tvF: m.no('TRAVA_DE_TORCAO_VANTE'), tvA: m.no('TRAVA_DE_TORCAO_RE'), cinta: m.no('CINTA_DE_SEGURANCA'), pend: m.no('ESLINGA_DE_MANUTENCAO'),
       handle: m.no('PUNHO_CABO_REMOTO'), rel: m.no('ALAVANCA_DE_LIBERACAO'), ling: m.no('LINGUETA_HIDROSTATICA'),
-      hookF: m.no('GATO_VANTE_LINGUA'), hookA: m.no('GATO_RE_LINGUA'), prop: m.no('HELICE'), plug: m.no('PLUGUE_DE_CARGA'),
+      hookF: m.no('GATO_VANTE_LINGUA'), hookA: m.no('GATO_RE_LINGUA'), prop: m.no('HELICE'),
       domo: m.no('TETO_E_TORREdomo_de_acrilico'), bowH: [m.no('TETO_E_TORREescotilha_de_vante'), m.no('TETO_E_TORREpunho_escotilha_de_vante')] }
   }, [])
   // domo do timoneiro: todo de acrilico, transparente nos 360 graus (Gilney, 11/12/2026)
@@ -49,15 +49,21 @@ export function Lifeboat({ fixed }: { fixed?: { name: string; sb?: boolean; pos:
   // portas de re (as duas com a cruz): abrem para fora quando o executante chega perto da popa; por elas se alcanca o gato de re
   const pr = useMemo(() => ({ bb: mdl.raiz.getObjectByName('PORTA_DE_RE_BB')!, be: mdl.raiz.getObjectByName('PORTA_DE_RE_BE')!, k: 0 }), [mdl])
   const portas = (bx: number, bz: number) => { const perto = Math.hypot(M.px - (bx - 5.1), M.pz - bz) < 3.2; pr.k += ((perto ? 1 : 0) - pr.k) * 0.06; pr.bb.rotation.z = pr.k * 1.5; pr.be.rotation.z = -pr.k * 1.5 }
+  // gatos KH6.5 (tools/cad/gato_kh65.py): k = 1 fechados. A trava de torcao gira 110 graus, o gato roda no eixo e larga o
+  // anelao, e a alavanca de liberacao desce toda. Os nos estao nos eixos do CAD: Y transversal, X ao longo do barco.
+  const gk = useRef(1)
+  const gatos = (alvo: number) => { gk.current += (alvo - gk.current) * 0.12; const a = 1 - gk.current
+    mdl.tvF.rotation.x = a * 1.92; mdl.tvA.rotation.x = a * 1.92; mdl.rel.rotation.x = a * 1.0
+    mdl.hookF.rotation.y = a * 1.7; mdl.hookA.rotation.y = -a * 1.7 }
   useFrame(() => {
     const r = mdl.raiz
     if (fixed) {   // baleeira estivada, sem manobra: tudo na condicao de repouso
       r.visible = !fixed.so || R.step?.kind === 'free'
       const f = fixed.pos(); r.position.set(f[0], f[1], f[2]); r.rotation.order = 'YZX'; r.rotation.set(f[3], -f[4], f[5]); if (fixed.luz()) { pr.k += (0 - pr.k) * 0.2; pr.bb.rotation.z = pr.k * 1.5; pr.be.rotation.z = -pr.k * 1.5 } else portas(f[0], fixed.sb ? -BEAM - f[2] : f[2])      // com gente dentro, as portas de re ficam fechadas
-      mdl.hatch.rotation.x = HR0 + fixed.hatch() * 1.75; mdl.ling.visible = false
+      mdl.hatch.rotation.x = HR0 + fixed.hatch() * 1.75; mdl.ling.visible = fixed.agua(); mdl.cinta.visible = fixed.cinta()
       mdl.bowH.forEach(o => { o.visible = fixed.bow() < 0.5 }); if (luz.current) luz.current.intensity = fixed.luz() ? 3.4 : 0
-      const hk = fixed.hooks(); mdl.rel.rotation.y = -(1 - hk) * 1.2; mdl.hookF.rotation.y = -(1 - hk) * 0.9; mdl.hookA.rotation.y = (1 - hk) * 0.9
-      mdl.handle.position.z = HANDLE0 - fixed.pull() * 200; mdl.fpd.visible = true; mdl.pend.visible = false; mdl.plug.visible = true
+      gatos(fixed.hooks())
+      mdl.handle.position.z = HANDLE0 - fixed.pull() * 200; mdl.pend.visible = false
       return
     }
     r.visible = R.step?.kind !== 'free'      // no andar livre a n. 2 e desenhada como as outras tres (Station.tsx)
@@ -65,14 +71,10 @@ export function Lifeboat({ fixed }: { fixed?: { name: string; sb?: boolean; pos:
     r.position.set(p.x, p.keelY, p.z)
     r.rotation.x = p.roll
     mdl.hatch.rotation.x = HR0 + S.hatch * 1.75
-    mdl.fpd.visible = S.fpd > 0.5
     mdl.pend.visible = S.pend > 0.5
-    mdl.plug.visible = S.cable > 0.5
     mdl.handle.position.z = HANDLE0 - M.pullK * 200
-    mdl.rel.rotation.y = -(1 - S.hooks) * 1.2
+    gatos(S.hooks); mdl.cinta.visible = S.hooks > 0.5
     mdl.ling.visible = S.lingueta > 0.5
-    mdl.hookF.rotation.y = -(1 - S.hooks) * 0.9
-    mdl.hookA.rotation.y = (1 - S.hooks) * 0.9
     if (M.engine) mdl.prop.rotation.x += 0.5
     portas(p.x, p.z)
   })

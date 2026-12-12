@@ -93,7 +93,7 @@ const KEEL_EST = DAVIT.hookStowedY - BOAT.hookY, Z_EST = DAVIT.pivotZ + FB_EST.H
 
 /** Punho do cabo de acionamento externo: no corrimao do guarda-corpo da borda (posicao ao longo do convés estimada pelo video). */
 export const PUNHO_CONVES: [number, number, number] = PUNHO      // 1 m a vante da torre de vante (item 6 do NB5694), no corrimao (video)
-const ROLD_BORDA: [number, number, number] = [6.2, 0, -0.34], ROLD_GUINCHO: [number, number, number] = [W80.x + W80.lever[0] - 0.2, 0, W80.z + W80.lever[2] + 0.021]
+const ROLD_BORDA: [number, number, number] = [6.2, 0, -0.34], ROLD_GUINCHO: [number, number, number] = [W80.x + W80.lever[0], 0, W80.z + W80.lever[2] - 0.232]      // sob a ponta de dentro do braco do freio
 function CaboExterno({ q }: { q: Est }) {
   const pu = useMemo(() => modelo('punho').raiz, [])
   const r1 = useMemo(() => { const m = modelo('roldana').raiz; m.position.set(...ROLD_BORDA); return m }, [])
@@ -102,7 +102,7 @@ function CaboExterno({ q }: { q: Est }) {
   // entra no tubo e vai ate o contrapeso). PROVISORIO: o curso (16 cm na leve, 32 cm na forte).
   const k = () => q.pullK
   useFrame(() => { pu.position.set(PUNHO_CONVES[0], PUNHO_CONVES[1] + k() * 0.16, PUNHO_CONVES[2] - k() * 0.04) })
-  const zt = ROLD_BORDA[2], x0 = ROLD_BORDA[0] - 0.12, x1 = ROLD_GUINCHO[0], z1 = ROLD_GUINCHO[2] + 0.12
+  const zt = ROLD_BORDA[2], x0 = ROLD_BORDA[0] - 0.12, x1 = ROLD_GUINCHO[0], z1 = ROLD_GUINCHO[2] + 0.1
   return (
     <group>
       <primitive object={pu} /><primitive object={r1} /><primitive object={r2} />
@@ -111,7 +111,7 @@ function CaboExterno({ q }: { q: Est }) {
       <Cyl r={0.017} h={Math.abs(x1 - x0)} p={[(x0 + x1) / 2, 0.05, zt]} rot={[0, 0, Math.PI / 2]} c="#d9d9d4" seg={8} />
       <Cyl r={0.017} h={Math.abs(z1 - zt)} p={[x1, 0.05, (z1 + zt) / 2]} rot={[Math.PI / 2, 0, 0]} c="#d9d9d4" seg={8} />
       {[0.1, 0.4, 0.7, 0.95].map(k => <Box key={k} s={[0.06, 0.035, 0.06]} p={[x0 + (x1 - x0) * k, 0.0175, zt]} c="#c9c7bd" />)}
-      <Rope r={0.003} color="#8f969c" a={v => v.set(ROLD_GUINCHO[0], 0.052, ROLD_GUINCHO[2])} b={v => v.set(W80.x + W80.lever[0] - 0.2, W80.lever[1] - 0.06 + k() * 0.07, W80.z + W80.lever[2] + 0.021)} />
+      <Rope r={0.003} color="#8f969c" a={v => v.set(ROLD_GUINCHO[0], 0.052, ROLD_GUINCHO[2])} b={v => v.set(W80.x + W80.lever[0], W80.lever[1] - 0.04 - Math.sin(k() * 0.35) * 0.232, W80.z + W80.lever[2] - 0.232)} />
     </group>
   )
 }
@@ -156,14 +156,14 @@ function Winch({ q }: { q: Est }) {
     const enc = new THREE.Group(), red = new THREE.MeshStandardMaterial({ color: '#c8102e', roughness: 0.5 }), pr = new THREE.MeshStandardMaterial({ color: '#15171a', roughness: 0.8 })
     const cil = (r: number, h: number, mat: THREE.Material, x: number, y: number, z: number, rx: number) => { const k = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12), mat); k.position.set(x, y, z); k.rotation.x = rx; enc.add(k) }
     cil(0.03, 0.12, red, 0, 0, 0.02, Math.PI / 2); cil(0.018, 0.3, red, 0, 0.14, -0.03, 0); cil(0.024, 0.13, pr, 0, 0.28, -0.1, Math.PI / 2)
-    enc.position.set(W80.x + 0.04, 1.02, W80.z - 0.42); enc.visible = false
+    enc.position.set(W80.x - 0.04, 1.02, W80.z - 0.42); enc.visible = false
     return { raiz: m.raiz, lever: m.no('ALAVANCA_DO_FREIO'), pump: m.no('ALAVANCA_DA_BOMBA'), drum: m.no('TAMBOR'), man, enc }
   }, [])
   useFrame(() => {
     w.man.forEach(o => { o.visible = q.crank === 0 })      // a manivela some do suporte quando esta na mao ou encaixada
     w.enc.visible = q.crank === 2
     w.enc.rotation.z = -q.crankA      // sentido horario para quem opera, de frente para a ponta do eixo (a cena e espelhada em z)
-    w.lever.rotation.y = q.pullK * 0.35      // puxar o cabo levanta o contrapeso e solta o freio (FD p. 330, 336)
+    w.lever.rotation.x = -q.pullK * 0.35      // puxar o cabo abaixa a ponta de dentro, levanta o contrapeso (lado do mar) e solta o freio
     w.pump.rotation.x = q.bombA
     w.drum.rotation.y = -q.drop * 4.3
   })
@@ -174,20 +174,21 @@ function Winch({ q }: { q: Est }) {
  *  re sai do tambor de dentro, corre pelo conves, passa pela polia ajustavel e pela casa de polias junto a torre de re.
  *  Das casas de polias o cabo entra na polia do pe de cada torre e sobe por dentro dela (parte do modelo da torre). */
 const DY0 = W80.axisY - 0.26, ZF = W80.z + 0.055, ZA = W80.z - 0.6, ZPE = DAVIT.pivotZ - 0.73
-const POLIAS_X = { vante: TX - 0.57, re: -TX + 0.49, ajust: -TX + 1.25 }
+// Com o guincho junto a torre de RE (Gilney, 11/12/2026), o caminho dos cabos fica espelhado: a casa de polias de re e a de perto.
+const POLIAS_X = { vante: TX - 0.49, re: -TX + 0.57, ajust: TX - 1.25 }
 function DeckRig() {
-  const pv = useMemo(() => { const m = modelo('polias').raiz; m.position.set(POLIAS_X.vante, 0, ZF); return m }, [])
-  const pr = useMemo(() => { const m = modelo('polias').raiz; m.position.set(POLIAS_X.re, 0, ZA); return m }, [])
-  const pa = useMemo(() => { const m = modelo('poliaAj').raiz; m.position.set(POLIAS_X.ajust, 0, ZA + 0.06); m.rotation.y = Math.PI; return m }, [])
+  const pv = useMemo(() => { const m = modelo('polias').raiz; m.position.set(POLIAS_X.vante, 0, ZA); return m }, [])
+  const pr = useMemo(() => { const m = modelo('polias').raiz; m.position.set(POLIAS_X.re, 0, ZF); return m }, [])
+  const pa = useMemo(() => { const m = modelo('poliaAj').raiz; m.position.set(POLIAS_X.ajust, 0, ZA + 0.06); return m }, [])
   const fio = (a: [number, number, number], b: [number, number, number], k: string) => <Rope key={k} r={0.0095} a={v => v.set(...a)} b={v => v.set(...b)} />
   return (
     <group>
       <primitive object={pv} /><primitive object={pr} /><primitive object={pa} />
-      {fio([W80.x, DY0, ZF], [POLIAS_X.vante - 0.12, 0.27, ZF], 'v1')}
-      {fio([POLIAS_X.vante + 0.12, 0.27, ZF], [TX - 0.224, 0.45, ZPE], 'v2')}
-      {fio([W80.x, DY0, ZA], [POLIAS_X.ajust + 0.06, 0.12, ZA - 0.06], 'r1')}
-      {fio([POLIAS_X.ajust + 0.06, 0.12, ZA - 0.06], [POLIAS_X.re + 0.12, 0.27, ZA], 'r2')}
-      {fio([POLIAS_X.re - 0.12, 0.27, ZA], [-TX + 0.224, 0.45, ZPE], 'r3')}
+      {fio([W80.x, DY0, ZF], [POLIAS_X.re + 0.12, 0.27, ZF], 'v1')}
+      {fio([POLIAS_X.re - 0.12, 0.27, ZF], [-TX + 0.224, 0.45, ZPE], 'v2')}
+      {fio([W80.x, DY0, ZA], [POLIAS_X.ajust - 0.06, 0.12, ZA - 0.06], 'r1')}
+      {fio([POLIAS_X.ajust - 0.06, 0.12, ZA - 0.06], [POLIAS_X.vante - 0.12, 0.27, ZA], 'r2')}
+      {fio([POLIAS_X.vante + 0.12, 0.27, ZA], [TX - 0.224, 0.45, ZPE], 'r3')}
     </group>
   )
 }
@@ -237,6 +238,15 @@ function Platform() {
 /** Partes que se movem de uma estacao de baleeira (as quatro sao iguais): torres, guincho, moitoes, cabos de queda, cabo de
  *  acionamento externo, armario da botoeira e, menos na n. 2 (desenhada a parte, com tripulantes), a propria baleeira.
  *  Desenhada no referencial de bombordo; as de boreste entram no grupo espelhado. */
+/** Cabo de energia da baleeira (42 V, carga das baterias): caixa de inox no montante do guarda-corpo da plataforma, cabos
+ *  presos com fita no tubo de cima e a extensao com o plugue, ligada na tomada ao lado da escotilha ou pendurada no
+ *  guarda-corpo (tools/cad/cabo_de_energia.py, pelas fotos de bordo de 11/12/2026). O modelo esta no referencial da baleeira estivada. */
+function CaboDeEnergia({ q }: { q: Est }) {
+  const m = useMemo(() => { const k = modelo('cabo'); k.raiz.position.set(0, KEEL_EST, Z_EST); k.no('TEXTO_42V').visible = q.sb; k.no('TEXTO_42V_ESPELHADO').visible = !q.sb      // bombordo e desenhado espelhado
+    return { raiz: k.raiz, on: k.no('PLUGUE_LIGADO'), off: k.no('PLUGUE_SOLTO') } }, [])
+  useFrame(() => { const lig = q.cabo > 0.5; m.on.visible = lig; m.off.visible = !lig })
+  return <primitive object={m.raiz} />
+}
 function Estacao({ q, name, so }: { q: Est; name?: string; so?: 'livre' }) {
   const k0 = KEEL_EST, z0 = Z_EST, tampa = useRef<THREE.Group>(null!), mov = useRef<THREE.Group>(null!)
   useFrame((_, dt) => { tampa.current.rotation.x += ((EB[BL.cxa] === q ? -1.9 : 0) - tampa.current.rotation.x) * Math.min(1, dt * 5); if (so) mov.current.visible = R.step?.kind === 'free' })
@@ -247,6 +257,7 @@ function Estacao({ q, name, so }: { q: Est; name?: string; so?: 'livre' }) {
         <Winch q={q} />
         <CaboExterno q={q} />
         <Armario q={q} />
+        <CaboDeEnergia q={q} />
         <group ref={mov}>
         {name && [1, -1].map(sg => <Block key={`m${sg}`} s={sg} q={q} />)}
         {name && [1, -1].map(sg => <Rope key={`f${sg}`} r={0.0095 * 2} a={v => { const e = poseEst(q); v.set(sg * TX, e.headY, e.headZ) }} b={v => { const e = poseEst(q); if ((sg > 0 ? q.hF : q.hA) && !q.livre) v.set(sg * TX, e.keelY + BOAT.hookY + BLOCK_TOP, e.z); else v.set(sg * TX, WATER_Y + 1.6, e.headZ) }} />)}
@@ -254,7 +265,7 @@ function Estacao({ q, name, so }: { q: Est; name?: string; so?: 'livre' }) {
         {[1, -1].map(s => <Rope key={`c${s}`} r={0.0095} a={v => v.set(s * TX, 2.36 + 0.14, DAVIT.pivotZ - 0.565)} b={v => { const fb = poseEst(q).fb; v.set(s * TX, fb.C[1] + 0.15, DAVIT.pivotZ + fb.C[0]) }} />)}
       </group>
       {name && <Lifeboat fixed={{ name, sb: q.sb, so, k0, z0, pos: () => { const e = poseEst(q); return [q.x + e.x, e.keelY, e.z, e.roll, e.yaw, e.pitch] },
-        hatch: () => q.kHatch, bow: () => q.bow, luz: () => EB[BL.dentro] === q, pull: () => (EB[BL.dentro] === q ? q.pullK : 0), hooks: () => (q.hF && q.hA ? 1 : 0) }} />}
+        hatch: () => q.kHatch, bow: () => q.bow, luz: () => EB[BL.dentro] === q, pull: () => (EB[BL.dentro] === q ? q.pullK : 0), hooks: () => (q.hF && q.hA ? 1 : 0), agua: () => q.afloat, cinta: () => q.cinta > 0.5 }} />}
       {/* caixa de coletes de abandono sob o patamar da escada (uma por baleeira; Gilney, 11/12/2026) e patamares amarelos soldados
           no piso, de onde o MCB reencaixa o gato das trapas (PROVISORIO: tamanho e lugar exato dos patamares) */}
       <group position={[q.x + 0.75, 0, -4.42]}>
@@ -262,7 +273,7 @@ function Estacao({ q, name, so }: { q: Est; name?: string; so?: 'livre' }) {
         <group ref={tampa} position={[0, 0.9, -0.5]}><Box s={[1.84, 0.06, 1.04]} p={[0, 0.03, 0.5]} c="#d95a1a" /></group>
         <Box s={[1.5, 0.3, 0.8]} p={[0, 0.72, 0]} c="#ff7a1a" />
       </group>
-      {[[TX - 1.3, -3.9], [-(TX - 1.3), -3.3]].map(([x, z]) => <group key={x} position={[q.x + x, 0, z]}><Box s={[0.7, 0.36, 0.42]} p={[0, 0.18, 0]} c={YEL} /><Box s={[0.6, 0.02, 0.34]} p={[0, 0.37, 0]} c="#3f6f57" /></group>)}
+      {[[TX - 1.3, -3.9], [-2.7, -3.3]].map(([x, z]) => <group key={x} position={[q.x + x, 0, z]}><Box s={[0.7, 0.36, 0.42]} p={[0, 0.18, 0]} c={YEL} /><Box s={[0.6, 0.02, 0.34]} p={[0, 0.37, 0]} c="#3f6f57" /></group>)}
     </group>
   )
 }

@@ -68,6 +68,12 @@ export const hookAnim = (r: Raft) => { const s = since(r.hook); return { ring: s
 export const tugK = (r: Raft) => { const s = since(r.pull); return s < 0 ? 0 : sm((s - 0.7) / 0.2) * (1 - sm((s - 1.0) / 0.3)) + sm((s - 1.5) / 0.2) * (1 - sm((s - 2.3) / 0.4)) }
 /** Ponto da boca seguro pela mao, com o tranco (local). */
 export const tugPoint = (r: Raft): V3 => { const k = tugK(r), g = g0(r); return [g[0] + 0.12 * k, g[1] + 0.2 * k, g[2] - 0.38 * k] }
+/** Balsa trazida ao pe da escada quebra-peito para o embarque (pedido de Gilney, 11/12/2026): n = balsa, k = 0 (onde
+ *  derivou) a 1 (encostada no costado, ao pe da escada), x e z = ponto de chegada. PROVISORIO: quem puxa e por onde; aqui
+ *  ela vem pelo cabo vermelho, que continua preso a bordo. */
+export const PUX = { n: -1, k: 0, x: 0, z: 1.95 }
+/** Posicao (x, z local do bordo) da balsa na agua, ja com a puxada para o pe da escada. */
+export const balsaXZ = (r: Raft, pz: number): [number, number] => (PUX.n === r.n && PUX.k > 0 ? [r.x + (PUX.x - r.x) * PUX.k, pz + (PUX.z - pz) * PUX.k] : [r.x, pz])
 /** A balsa ja saiu do berco? */
 export const launched = (r: Raft) => since(r.hook) > 2.3
 
