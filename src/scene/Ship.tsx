@@ -1,59 +1,52 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { Box, Cyl } from './util'
-import { BEAM, DECK_A, XFB } from '../sim/nav'
+import { BEAM, XFB } from '../sim/nav'
+import { modeloDoNavio } from './modelos'
 import { WATER_Y } from '../sim/dims'
 
-// Formas de conjunto do navio a re do casario e do barco "Zodiac Star", para os cortes de camera externos.
-// FONTE: modelo 3D do Laguna Twin (app/index.html de Gilney, lido em 08/12/2026): blocos do "topside" do navio
-// (modulo de lama, subestrutura e drill floor, torre, conves de risers, casario de maquinas de re) e o barco de apoio
-// "Zodiac Star" de 80 x 16 m (funcao pvMonta). Conversao: x daqui = x do Twin - 190; altura daqui = altura do Twin - 26,8.
-// ILUSTRATIVO: so volumes, sem os detalhes do Twin; guindastes em posicao aproximada.
-const CL = -BEAM / 2, GREY = '#c9cbc9', RED = '#8a2f24', WHITE = '#f2f4f5', STEEL = '#8f979d', YEL = '#e9b700'
-const tx = (x: number) => x - 190, ty = (z: number) => z - 26.8
+// Navio a re do Pipe Deck e barco "Zodiac Star", para os cortes de camera externos.
+// O navio vem do modelo 3D feito pelos desenhos de construcao (HY-04, casco) e pelos Plot Plans do topside (projeto 7088):
+// tools/cad/navio_laguna_star.py e navio_topside.py; cotas e fontes em docs/NAVIO-HY04.md. Entrou no lugar dos blocos
+// ilustrativos tirados do Laguna Twin (casco em caixa, torre de quatro pernas, casaria de maquinas a re, que nao existe).
+//
+// ENCAIXE (12/12/2026). O modelo esta em metros a partir da PP de re e da linha de base. Aqui: x do simulador = x do navio
+// - NAVIO_X0; y = elevacao - 29,7 (Deck C); a linha de centro fica em z = -BEAM / 2 e boreste do modelo vai para z negativo.
+// NAVIO_X0 = 196,6 amarra o modelo ao Pipe Deck do simulador, que vai da caverna 81 a 95 (124,8 a 169,6 m) e tem os guindastes
+// 1 e 2 a 127,1 m: as duas cotas batem com os Plot Plans. Com isso a torre, o piso de perfuracao, os modulos, os risers e os
+// guindastes de re ficam na distancia certa do Pipe Deck.
+// O QUE CONTINUA DO SIMULADOR: tudo o que tem piso onde o executante anda e todos os pontos de manobra (Pipe Deck, guindastes
+// 1 e 2, casario, estacoes das baleeiras, balsas, bote de resgate, castelo de proa, helideck). Nada disso mudou de lugar. As
+// pecas do modelo que repetem essa zona ficam escondidas (lista FORA) e o casco do modelo e cortado em x = CORTE: dali para
+// vante vale o casco em caixa do simulador, de costado reto, no qual se apoiam as estacoes, a escada quebra-peito e o ferro.
+// PENDENTE: o trecho do simulador entre o Pipe Deck e a proa esta cerca de 7 m mais comprido que o do navio (ver
+// docs/NAVIO-HY04.md, "Encaixe no simulador"). Encurta-lo muda escadas, passarelas e estacoes: fica para depois da conferencia.
+const CL = -BEAM / 2
+export const NAVIO_X0 = 196.6, NAVIO_Y0 = 29.7, CORTE = -80
+const FORA = ['CASTELO_DE_PROA', 'ESTRUTURA_DE_APOIO_A_VANTE', 'GUINDASTES_DE_VANTE', 'MODULO_DE_LAMA_E_SACARIA', 'CONVES_DE_TUBOS_EL_36000', 'TUBOS_E_REVESTIMENTOS',
+  'PASSARELAS_PARA_O_CASARIO', 'CONVES_DO_BOTE_DE_RESGATE_PROVISORIO', 'CASARIO_PROVISORIO', 'PASSADICO_PROVISORIO', 'MASTRO', 'HELIPONTO', 'TORRE_DE_ESCADAS_DO_CASARIO']
+const CASCO = ['CASCO_OBRAS_VIVAS', 'CASCO_COSTADO', 'CONVES_PRINCIPAL', 'MOONPOOL_E_AREA_REBAIXADA']
 
-/** Navio a re do casario: prolongamento do casco ate a popa e os blocos principais do conves. */
+/** Navio a re do casario: o modelo 3D ate o corte e, dai para vante, os blocos sob o Pipe Deck (que sao do simulador). */
 export function ShipAft({ deckY }: { deckY: number }) {
-  const bx = (x0: number, x1: number, hw: number, z0: number, z1: number, c: string, zc = 0) => <Box s={[x1 - x0, z1 - z0, hw * 2]} p={[tx((x0 + x1) / 2), ty((z0 + z1) / 2), CL + zc]} c={c} rough={0.9} />
-  const X0 = -190, X1 = -80, K = -24
-  // torre de perfuracao: quatro pernas afiladas, travessas e bloco de coroamento
-  const legs = useMemo(() => { const out: { p: [number, number, number]; q: THREE.Quaternion; L: number }[] = [], y0 = ty(37.5), y1 = ty(116), cx = tx(102)
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const a = new THREE.Vector3(cx + sx * 7, y0, CL + sz * 7), b = new THREE.Vector3(cx + sx * 2.6, y1, CL + sz * 2.6), d = b.clone().sub(a), L = d.length()
-      out.push({ p: [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2], q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), L }) }
-    return out }, [])
+  const navio = useMemo(() => {
+    const g = modeloDoNavio(), plano = [new THREE.Plane(new THREE.Vector3(-1, 0, 0), CORTE)]      // fica o que esta a re do corte
+    for (const n of FORA) { const o = g.getObjectByName(n); if (!o) throw new Error(`Peca ${n} nao existe no navio`); o.visible = false }
+    for (const n of CASCO) { const o = g.getObjectByName(n) as THREE.Mesh; if (!o) throw new Error(`Peca ${n} nao existe no navio`)
+      const mt = o.material as THREE.MeshStandardMaterial; mt.clippingPlanes = plano; mt.clipShadows = true }
+    g.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = false; m.receiveShadow = true } })
+    return g }, [])
   return (
     <group>
-      {/* casco de -80 ate a popa: costado cinza e obras vivas vermelhas; obras vivas tambem sob o trecho que ja existia */}
-      <Box s={[X1 - X0, deckY - (WATER_Y + 0.5), BEAM]} p={[(X0 + X1) / 2, (deckY + WATER_Y + 0.5) / 2, CL]} c={GREY} rough={0.9} />
-      <Box s={[XFB - X0, WATER_Y + 0.5 - K, BEAM + 0.08]} p={[(XFB + X0) / 2, (WATER_Y + 0.5 + K) / 2, CL]} c={RED} rough={0.85} />
+      <group position={[-NAVIO_X0, -NAVIO_Y0, CL]} scale={[1, 1, -1]}><primitive object={navio} /></group>
+      {/* obras vivas do trecho que continua em caixa (do corte ate a antepara de vante), ate a linha de base: calado de 12,0 m */}
+      <Box s={[XFB - CORTE, WATER_Y + 0.5 + NAVIO_Y0, BEAM + 0.08]} p={[(XFB + CORTE) / 2, (WATER_Y + 0.5 - NAVIO_Y0) / 2, CL]} c="#8a2f24" rough={0.85} />
       {/* bloco do Pipe Deck, a re do casario (os tubos e as passarelas estao em Upper.tsx) */}
       <Box s={[35.9, 6.6 - 0.06 - deckY, 37.44]} p={[-53.85, (6.6 - 0.06 + deckY) / 2, CL]} c="#dfe3e6" rough={0.9} />
       {/* a vante, o bloco nao cobre o conves do bote de resgate (Deck A, bombordo, de z = -5,4 ao costado): ali ficam o bote, o turco e a
           passagem para tras da popa do bote, a ceu aberto sob o piso do Pipe Deck (correcao de Gilney, 10/12/2026) */}
       <Box s={[8.9, 6.6 - 0.06 - deckY, 28.0]} p={[-31.45, (6.6 - 0.06 + deckY) / 2, -19.4]} c="#dfe3e6" rough={0.9} />
       <Box s={[2.9, 6.6 - 0.06 - deckY, 3.12]} p={[-34.45, (6.6 - 0.06 + deckY) / 2, -3.84]} c="#dfe3e6" rough={0.9} />
-      {/* subestrutura, drill floor e cabine do sondador */}
-      {[86, 118].map(x => [-13, 13].map(z => <Box key={`${x}${z}`} s={[0.9, ty(36.5) - deckY, 0.9]} p={[tx(x), (ty(36.5) + deckY) / 2, CL + z]} c={STEEL} />))}
-      {bx(86, 118, 14, 36.5, 37.5, '#6b737a')}
-      {bx(98.5, 105.5, 2.75, 37.5, 41.5, WHITE, 10.75)}
-      {legs.map((l, k) => <mesh key={k} position={l.p} quaternion={l.q}><boxGeometry args={[0.7, l.L, 0.7]} /><meshStandardMaterial color="#d7dadd" roughness={0.8} /></mesh>)}
-      {[48, 60, 72, 84, 96, 108].map(z => { const k = (z - 37.5) / (116 - 37.5), h = 7 - 4.4 * k; return <group key={z}>
-        {[-1, 1].map(s => <Box key={`a${s}`} s={[h * 2, 0.35, 0.35]} p={[tx(102), ty(z), CL + s * h]} c="#d7dadd" />)}
-        {[-1, 1].map(s => <Box key={`b${s}`} s={[0.35, 0.35, h * 2]} p={[tx(102) + s * h, ty(z), CL]} c="#d7dadd" />)}</group> })}
-      {bx(98, 106, 3.2, 116, 120, '#c8321e')}
-      {/* conves de risers com as juntas estivadas */}
-      {bx(42.5, 75, 17, 22.6, 23.4, '#6b737a')}
-      {[-11, -4, 4, 11].map(z => <Box key={z} s={[28, 2.6, 5]} p={[tx(58.5), ty(24.8), CL + z]} c="#e8e3d2" rough={0.9} />)}
-      {/* casario de maquinas de re e chamines */}
-      {bx(18, 42, 17, 19, 26, '#dfe3e6')}
-      {bx(30, 42, 10, 26, 39, '#dfe3e6')}
-      {[-5, 5].map(z => <Cyl key={z} r={1.3} h={5} p={[tx(33), ty(41.5), CL + z]} c="#2a3038" seg={14} />)}
-      {/* guindastes de conves (posicao aproximada): pedestal, casa e lanca */}
-      {[[80, 1], [80, -1]].map(([x, s]) => <group key={`${x}${s}`} position={[tx(x), deckY, CL + s * 18.5]}>
-        <Cyl r={2} h={ty(42) - deckY} p={[0, (ty(42) - deckY) / 2, 0]} c={WHITE} seg={16} />
-        <Box s={[5, 4, 4.4]} p={[0, ty(42) - deckY + 2, 0]} c={YEL} />
-        <Box s={[38, 1.4, 1.4]} p={[-17, ty(42) - deckY + 9, 0]} r={[0, 0, -0.32]} c={YEL} />
-      </group>)}
     </group>
   )
 }

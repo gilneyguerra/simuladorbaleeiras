@@ -37,7 +37,7 @@ function Deck() {
     // obras vivas (abaixo da linha d'agua), em vermelho, para os cortes submersos: proa e corpo do navio a re
     const sr = new THREE.Shape(), e = 0.04
     sr.moveTo(XFB - 0.1, e); port.forEach(([x, z]) => sr.lineTo(x + e, z + e)); port.slice().reverse().forEach(([x, z]) => sr.lineTo(x + e, 2 * CL - z - e)); sr.closePath()
-    const red = new THREE.ExtrudeGeometry(sr, { depth: WATER_Y + 0.5 + 24, bevelEnabled: false }); red.rotateX(Math.PI / 2)
+    const red = new THREE.ExtrudeGeometry(sr, { depth: WATER_Y + 0.5 + 29.7, bevelEnabled: false }); red.rotateX(Math.PI / 2)
     return { hull, wall, red }
   }, [])
   return (

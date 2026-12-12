@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 
-const ARQS = ['estacao-baleeira-montada.glb', 'baleeira-kiss1000.glb', 'turco-vip1000.glb', 'guincho-w80.glb', 'moitao-flutuante.glb', 'casa-polias-dupla.glb', 'polia-ajustavel.glb', 'bote-resgate-stinger.glb', 'turco-sa35.glb', 'guincho-w50rs.glb']
+const ARQS = ['navio-laguna-star.glb', 'estacao-baleeira-montada.glb', 'baleeira-kiss1000.glb', 'turco-vip1000.glb', 'guincho-w80.glb', 'moitao-flutuante.glb', 'casa-polias-dupla.glb', 'polia-ajustavel.glb', 'bote-resgate-stinger.glb', 'turco-sa35.glb', 'guincho-w50rs.glb']
 const q = new URLSearchParams(location.search)
 const atual = q.get('m') ?? ARQS[0]
 const sel = document.getElementById('sel')

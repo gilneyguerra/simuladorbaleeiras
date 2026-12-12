@@ -23,6 +23,7 @@ import uRold from '../modelos/roldana-conves.glb?url'
 import uEscada from '../modelos/escada-quebra-peito.glb?url'
 import uTrip from '../modelos/tripulante.glb?url'
 import uTripLeve from '../modelos/tripulante-leve.glb?url'
+import uNavio from '../modelos/navio-laguna-star.glb?url'
 
 const URLS = { baleeira: uBaleeira, bote: uBote, turco: uTurco, moitao: uMoitao, guincho: uGuincho, polias: uPolias, poliaAj: uPoliaAj, sa35: uSa35, w50: uW50, armario: uArm, punho: uPunho, roldana: uRold, cabo: uCabo }
 export type NomeModelo = keyof typeof URLS
@@ -84,11 +85,17 @@ export const pecasTripulante = (leve = false) => trip[leve ? 1 : 0]
  *  manilha, sapatilha e lona, cada uma na sua origem; a cena as repete para montar a escada enrolada e a aberta. */
 export const pecasDaEscada = () => trip[2]
 
+// Navio (tools/cad/navio_laguna_star.py e navio_topside.py): em metros, x a partir da PP de re, y a partir da linha de base,
+// z para boreste; um no por peca, com o nome dado no gerador. A cena escolhe as pecas que mostra (scene/Ship.tsx).
+let navio: THREE.Group | null = null
+/** Modelo do navio ja carregado (um so; nao e copiado). */
+export const modeloDoNavio = () => { if (!navio) throw new Error('Navio nao carregado'); return navio }
+
 /** Carrega todos os modelos (chamar antes de montar a cena). */
 export async function carregarModelos() {
   const ld = new GLTFLoader()
   await Promise.all([...(Object.keys(URLS) as NomeModelo[]).map(async k => { base[k] = preparar((await ld.loadAsync(URLS[k])).scene, MOVEIS[k]) }),
-    carregaTripulante(ld, uTrip, 0), carregaTripulante(ld, uTripLeve, 1), carregaTripulante(ld, uEscada, 2)])
+    carregaTripulante(ld, uTrip, 0), carregaTripulante(ld, uTripLeve, 1), carregaTripulante(ld, uEscada, 2), ld.loadAsync(uNavio).then(g => { navio = g.scene })])
 }
 
 /** Copia de um modelo ja carregado, com acesso aos nos pelo nome. */

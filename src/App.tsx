@@ -455,7 +455,7 @@ export default function App() {
   return (
     <div className="app">
       <div className="view" ref={viewRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={() => { drag.current = null }}>
-        <Canvas camera={{ fov: 62, near: 0.05, far: 1600, position: [-9.5, 1.7, -7.2] }} dpr={[1, 1.5]} gl={{ antialias: true, preserveDrawingBuffer: true }}>
+        <Canvas camera={{ fov: 62, near: 0.05, far: 1600, position: [-9.5, 1.7, -7.2] }} dpr={[1, 1.5]} gl={{ antialias: true, preserveDrawingBuffer: true }} onCreated={({ gl }) => { gl.localClippingEnabled = true }}>
           <color attach="background" args={['#bccad3']} />
           <fog attach="fog" args={['#bccad3', 90, 620]} />
           <hemisphereLight args={['#eef4f8', '#6d7173', 1.25]} />
