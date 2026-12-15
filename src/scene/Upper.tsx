@@ -2,11 +2,12 @@ import { useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { Box, Cyl, RailSeg } from './util'
-import { MB, inHeli, PLATS, PLAT_H, PROA, ARMARIOS, BEAM, BRF, COLS, FWD, HACC, PAT, DECK_B, HELI, HL, LAT_Z, NAV, PCUT, PIPE, ST, UP, XC, XFB, XS, mz } from '../sim/nav'
+import { MB, inHeli, PLATS, PLAT_H, PROA, ARMARIOS, BEAM, BRF, FWD, HACC, PAT, DECK_B, HELI, HL, LATW, NAV, NAV_Z, PCUT, PIPE, ST, UP, XC, XFB, XS, mz } from '../sim/nav'
 import { Lane, Muster } from './Route'
 import { BICO, CAIXAS, F, TIL, V0, bico } from '../sim/heli'
 import { G as FG, PECAS, PICK, PRAT, fireWear } from '../sim/fire'
 import { M } from '../sim/state'
+import { modelo } from './modelos'
 
 // Conveses de cima: passarelas do Deck E para o Pipe Deck, NAV DECK, conves da sala de briefing e helideck.
 // FONTE: descricao de Gilney e 14 imagens do tour do Laguna Star (08/12/2026). Formas e posicoes estimadas pelas
@@ -14,7 +15,7 @@ import { M } from '../sim/state'
 // marinheiro, armario verde de H2S, radomes, hidrantes de incendio, cabine de hidrante de espuma, canhoes de espuma e a
 // caixa de partida dos canhoes, rede de protecao do helideck, guindaste de re.
 const CL = -BEAM / 2, YEL = '#f2c20a', WHITE = '#eef0f1', GREEN = '#2e8f5a', RED = '#c8281e', GRAT = '#8a9096'
-const [HX0, HX1, HZ0, HZ1] = UP.house, [RX0, RX1, RZ0, RZ1] = UP.room, [LX0, LX1, LZ0, LZ1] = UP.lift
+const [HX0, HX1, HZ0, HZ1] = UP.house, [WX0, , WZ0, WZ1] = UP.wh, [RX0, RX1, RZ0, RZ1] = UP.room
 
 /** Escada ao longo de x: degraus, longarinas e corrimaos. */
 function Stair({ x0, x1, y0, y1, zc, w }: { x0: number; x1: number; y0: number; y1: number; zc: number; w: number }) {
@@ -303,6 +304,7 @@ function PipeDeckRoutes() {
  *  plataforma da cabine, casa de maquinas, cabine e lanca estivada para vante, levemente para dentro (vista de cima da planta). */
 function DeckCrane({ s }: { s: number }) {
   const c = UP.crane, zc = CL + s * c.zo, top = PIPE + c.H, N = 30, R = (c.r + c.rs) / 2
+  const g = useMemo(() => { const m = modelo('guindaste'); m.no('PEDESTAL').visible = false; return m.raiz }, [])
   return <group position={[c.x, 0, zc]}>
     <Cyl r={c.r} h={c.H + 4} p={[0, PIPE + c.H / 2 - 2, 0]} c={WHITE} seg={22} />
     <Cyl r={c.rp} h={0.1} p={[0, top - 0.05, 0]} c={GRAT} seg={26} />
@@ -316,17 +318,12 @@ function DeckCrane({ s }: { s: number }) {
       </group> })}
     {/* a rota de fuga chega ao pe da escada: faixa em torno do pedestal ate o primeiro degrau, com a seta para vante */}
     <Lane x0={-0.6} x1={1.5} z0={s > 0 ? -c.rs : c.r} z1={s > 0 ? -c.r : c.rs} y={PIPE} arrows={[[0.6, -s * (c.r + c.rs) / 2]]} dir={0} />
-    {/* casa de maquinas, cabine e cavalete */}
-    <Box s={[3.6, 2.6, 2.4]} p={[-0.9, top + 1.3, 0]} c={WHITE} rough={0.6} />
-    <Box s={[1.5, 1.7, 1.4]} p={[1.0, top + 0.95, -s * 0.9]} c={WHITE} /><Box s={[0.05, 0.9, 1.2]} p={[1.77, top + 1.2, -s * 0.9]} c="#1c3550" rough={0.25} />
-    <Box s={[0.25, 3.4, 0.25]} p={[-1.6, top + 4.2, 0]} r={[0, 0, 0.25]} c={YEL} />
-    {/* lanca estivada para vante, levemente para dentro, apoiada no descanso */}
-    <group position={[0.6, top + 1.6, 0]} rotation={[0, s * 0.1, 0.06]}>
-      <Box s={[24, 0.9, 0.9]} p={[12, 0, 0]} c={YEL} />
-      <Cyl r={0.4} h={0.25} p={[24, 0, 0]} rot={[Math.PI / 2, 0, 0]} c="#3e444a" seg={14} />
-      <Cyl r={0.02} h={1.4} p={[24, -0.9, 0]} c="#2b2f33" seg={5} /><Box s={[0.35, 0.5, 0.3]} p={[24, -1.8, 0]} c={YEL} />
-    </group>
-    <Box s={[0.3, c.H + 2.2, 0.3]} p={[21.5, PIPE + (c.H + 2.2) / 2, -s * 2.1]} c={WHITE} /><Box s={[0.4, 0.2, 1.6]} p={[21.5, top + 2.25, -s * 2.1]} c={WHITE} />
+    {/* guindaste NOV OC3932KCE (tools/cad/guindastes.py, arranjo geral iQ0400418-G0001): o ponto de referencia (rolamento de giro) fica
+        0,5 m acima da plataforma de acesso; estivado para vante, com o jib dobrado por baixo e apoiado no
+        descanso a 20,3 m. O pedestal e a escada caracol continuam os do simulador. PROVISORIO: para que lado fica a cabine. */}
+    <Cyl r={2.1} h={0.5} p={[0, top + 0.25, 0]} c="#3e444a" seg={24} />
+    {/* estivado reto para vante, sobre a rota de fuga: o descanso e um portico por baixo do qual se passa (Gilney, 13/12/2026) */}
+    <group position={[0, top + 0.5, 0]}><primitive object={g} /></group>
   </group>
 }
 
@@ -365,9 +362,11 @@ function HeliAccess({ s }: { s: number }) {
   return <group position={[h.F[0], 0, h.F[1]]} rotation={[0, -s * Math.PI / 4, 0]}>
     {/* rampa com guarda-corpo */}
     <Box s={[L, 0.06, 1.1]} p={[(xa + xb) / 2, BRF + h.rise / 2 - 0.03, s * D]} r={[0, 0, ang]} c={GRAT} />
-    {[-1, 1].map(k => <group key={k}><Box s={[L, 0.05, 0.05]} p={[(xa + xb) / 2, BRF + h.rise / 2 + 1.0, s * D + k * 0.58]} r={[0, 0, ang]} c={YEL} /><Box s={[L, 0.04, 0.04]} p={[(xa + xb) / 2, BRF + h.rise / 2 + 0.55, s * D + k * 0.58]} r={[0, 0, ang]} c={YEL} />
-      {[0, 1].map(e => <Box key={e} s={[0.05, 1.05, 0.05]} p={[xa + e * h.ramp, BRF + e * h.rise + 0.5, s * D + k * 0.58]} c={YEL} />)}</group>)}
-    <Box s={[0.5, 0.012, 1.1]} p={[xa - 0.3, BRF + 0.008, s * D]} c={YEL} />
+    {/* guarda-corpo da rampa. Do lado de fora ele comeca 0,27 m adiante, no ponto em que a sua linha encontra o guarda-corpo da
+        passarela lateral: assim nada sobra para dentro de onde se caminha (Gilney, 13/12/2026). Sem a faixa amarela no piso. */}
+    {[-1, 1].map(k => { const tr = k === s ? 0.27 : 0, f = tr / h.ramp, xm = (xa + tr + xb) / 2, ym = BRF + h.rise * (1 + f) / 2, Lk = L * (1 - f)
+      return <group key={k}><Box s={[Lk, 0.05, 0.05]} p={[xm, ym + 1.0, s * D + k * 0.58]} r={[0, 0, ang]} c={YEL} /><Box s={[Lk, 0.04, 0.04]} p={[xm, ym + 0.55, s * D + k * 0.58]} r={[0, 0, ang]} c={YEL} />
+        {[0, 1].map(e => <Box key={e} s={[0.05, 1.05, 0.05]} p={[e ? xb : xa + tr, BRF + (e ? 1 : f) * h.rise + 0.5, s * D + k * 0.58]} c={YEL} />)}</group> })}
     {/* escada diagonal ate o patamar */}
     <Stair x0={xb} x1={h.a0} y0={BRF + h.rise} y1={HL} zc={s * D} w={1.1} />
     {/* patamar do canhao (arrumacao pelos videos: ver PAT em nav.ts): piso, guarda-corpo por fora, nas pontas e do lado do
@@ -400,6 +399,12 @@ function HeliAccess({ s }: { s: number }) {
 }
 
 export function Upper() {
+  const gHeli = useMemo(() => modelo('guindHeli').raiz, [])
+  const gDeck = useMemo(() => modelo('helideck').raiz, [])
+  const gMastro = useMemo(() => modelo('mastro').raiz, [])
+  // abertura do guarda-corpo de vante do conves da sala de briefing, onde entra a rampa de cada acesso ao helideck: sai da
+  // posicao da rampa (que acompanha o centro do helideck), e nao de um numero fixo
+  const gapR: [number, number] = [LATW.z - LATW.hw, LATW.z + LATW.hw]      // abertura do guarda-corpo de vante em cada passarela lateral
   const z1 = UP.navZ1, z0 = UP.navZ0, { cx, r } = UP.heli, RO = r / Math.cos(Math.PI / 8)
   const rede = useMemo(() => { const cut: [number, number, number][] = [...[1, -1].map((sd): [number, number, number] => { const [x, z] = HACC(sd).at(0, PAT.sa); return [x, z, 0.75] }), [FWD.xf, CL + FWD.zc, 0.7]]
     return [redeGeo(cx, CL, r, 0, 1.39, cut), redeGeo(cx, CL, r, 1.33, 1.45, cut)] }, [cx, r])
@@ -459,54 +464,44 @@ export function Upper() {
       <RailSeg a={[UP.pipe.x0, CL + UP.pipe.hw]} b={[UP.pipe.x1, CL + UP.pipe.hw]} y={PIPE} /><RailSeg a={[UP.pipe.x0, CL - UP.pipe.hw]} b={[PCUT.x, CL - UP.pipe.hw]} y={PIPE} />
       <RailSeg a={[UP.pipe.x0, CL - UP.pipe.hw]} b={[UP.pipe.x0, CL + UP.pipe.hw]} y={PIPE} />
       {/* ---- NAV DECK: varandas dos dois bordos, guarda-corpos e o passadico ---- */}
-      {[1, -1].map(s => { const zo = s > 0 ? LAT_Z : mz(LAT_Z), zi = s > 0 ? -7.7 : mz(-7.7)
+      {[1, -1].map(s => { const zo = s > 0 ? NAV_Z : mz(NAV_Z), ze = s > 0 ? 0 : -BEAM, W = UP.wing, o = s > 0 ? 1 : -1
         return <group key={s}>
-          <Box s={[XFB - XC, 0.1, Math.abs(zo - zi)]} p={[(XFB + XC) / 2, NAV - 0.05, (zo + zi) / 2]} c="#b9bdbf" />
-          <RailSeg a={[XC, zo]} b={[XFB + 0.6, zo]} y={NAV} />
+          {/* borda do NAV DECK na face do casario (sem varanda lateral), aberta na asa do passadico */}
+          <RailSeg a={[XC, zo]} b={[W.x0, zo]} y={NAV} /><RailSeg a={[W.x1, zo]} b={[XFB + 0.6, zo]} y={NAV} />
+          {/* asa do passadico: patamar ate a boca toda, piso verde, borda-falsa branca por fora, a re e a vante */}
+          <Box s={[W.x1 - W.x0, 0.1, Math.abs(ze - zo)]} p={[(W.x0 + W.x1) / 2, NAV - 0.05, (ze + zo) / 2]} c="#b9bdbf" />
+          <Box s={[W.x1 - W.x0 - 0.3, 0.03, Math.abs(ze - zo) + 2.2]} p={[(W.x0 + W.x1) / 2, NAV + 0.015, (ze + zo) / 2 - o * 1.25]} c="#1f6b45" rough={0.95} />
+          <Box s={[W.x1 - W.x0, 1.15, 0.1]} p={[(W.x0 + W.x1) / 2, NAV + 0.575, ze - o * 0.05]} c={WHITE} />
+          {[W.x0, W.x1].map(x => <Box key={x} s={[0.1, 1.15, Math.abs(ze - zo)]} p={[x, NAV + 0.575, (ze + zo) / 2]} c={WHITE} />)}
+          <Box s={[W.x1 - W.x0, 0.06, 0.16]} p={[(W.x0 + W.x1) / 2, NAV + 1.18, ze - o * 0.05]} c={YEL} />
         </group> })}
       <Box s={[0.7, 0.1, z1 - z0 + 0.3]} p={[XFB + 0.3, NAV - 0.05, (z0 + z1) / 2]} c="#b9bdbf" />
       <RailSeg a={[XFB + 0.6, z0 - 0.15]} b={[XFB + 0.6, z1 + 0.15]} y={NAV} />
       {/* borda de re do NAV DECK: guarda-corpo com abertura na chegada de cada escada do Deck E */}
       <RailSeg a={[XC, ST.zTop - 0.05]} b={[XC, mz(ST.zTop - 0.05)]} y={NAV} />
       {/* passadico: casa branca com a faixa de janelas a vante e nos bordos */}
-      <Box s={[HX1 - HX0, BRF - NAV - 0.12, HZ1 - HZ0]} p={[(HX0 + HX1) / 2, (NAV + BRF - 0.12) / 2, CL]} c={WHITE} rough={0.6} />
-      <Box s={[0.08, 1.1, HZ1 - HZ0 - 1]} p={[HX1 + 0.02, NAV + 1.75, CL]} c="#1c3550" rough={0.25} />
-      {[HZ0, HZ1].map(z => <Box key={z} s={[7, 1.1, 0.08]} p={[HX1 - 3.7, NAV + 1.75, z + (z < CL ? -0.02 : 0.02)]} c="#1c3550" rough={0.25} />)}
-      {Array.from({ length: 9 }, (_, i) => <Box key={i} s={[0.1, 1.14, 0.14]} p={[HX1 + 0.04, NAV + 1.75, HZ0 + 1.5 + i * ((HZ1 - HZ0 - 3) / 8)]} c={WHITE} />)}
+      <Box s={[HX1 - WX0, BRF - NAV - 0.12, WZ1 - WZ0]} p={[(WX0 + HX1) / 2, (NAV + BRF - 0.12) / 2, CL]} c={WHITE} rough={0.6} />
+      {/* rota de fuga nos dois bordos do passadico, da faixa de re ate a asa; a boreste passa entre a quina do passadico e o pedestal */}
+      {[1, -1].map(sd => <Lane key={sd} x0={XC + 1.0} x1={UP.wing.x0} z0={CL + sd * 10.1 - 0.5} z1={CL + sd * 10.1 + 0.5} y={NAV} arrows={[[-13, CL + sd * 10.1], [-8.5, CL + sd * 10.1], [-5, CL + sd * 10.1]]} dir={0} />)}
+      {/* teto do passadico (conves da sala de briefing): mais largo que as paredes, em balanco sobre a passagem dos bordos */}
+      <Box s={[HX1 - HX0, 0.14, HZ1 - HZ0]} p={[(HX0 + HX1) / 2, BRF - 0.07, CL]} c="#c3c6c8" />
+      <Box s={[0.08, 1.1, WZ1 - WZ0 - 1]} p={[HX1 + 0.02, NAV + 1.75, CL]} c="#1c3550" rough={0.25} />
+      {[WZ0, WZ1].map(z => <Box key={z} s={[7, 1.1, 0.08]} p={[HX1 - 3.7, NAV + 1.75, z + (z < CL ? -0.02 : 0.02)]} c="#1c3550" rough={0.25} />)}
+      {Array.from({ length: 9 }, (_, i) => <Box key={i} s={[0.1, 1.14, 0.14]} p={[HX1 + 0.04, NAV + 1.75, WZ0 + 1.5 + i * ((WZ1 - WZ0 - 3) / 8)]} c={WHITE} />)}
       {/* portas da face de re do passadico: para dentro do pe das escadas, com passagem livre (posicao PROVISORIA) */}
-      <Box s={[0.06, 2.0, 0.9]} p={[HX0 - 0.02, NAV + 1.0, CL - 4.9]} c="#dfe2e3" /><Box s={[0.06, 2.0, 0.9]} p={[HX0 - 0.02, NAV + 1.0, CL + 4.9]} c="#dfe2e3" />
-      {/* casa de maquinas do elevador (agora sobre o conves da sala de briefing, a re): porta com faixa amarela e preta, escada de marinheiro com gaiola */}
-      <Box s={[LX1 - LX0, 2.9, LZ1 - LZ0]} p={[(LX0 + LX1) / 2, BRF + 1.45, CL]} c={WHITE} rough={0.6} />
-      <Box s={[0.05, 2.0, 0.95]} p={[LX0 - 0.02, BRF + 1.0, CL + 0.8]} c="#e7e9ea" /><Box s={[0.06, 2.1, 0.06]} p={[LX0 - 0.03, BRF + 1.05, CL + 0.3]} c={YEL} /><Box s={[0.06, 2.1, 0.06]} p={[LX0 - 0.03, BRF + 1.05, CL + 1.3]} c="#1a1c1e" />
-      {[0, 1].map(k => <Box key={k} s={[0.05, 3.6, 0.05]} p={[LX0 + 0.6 + k * 0.45, BRF + 1.8, LZ1 + 0.1]} c={YEL} />)}
-      {Array.from({ length: 11 }, (_, i) => <Box key={i} s={[0.45, 0.03, 0.03]} p={[LX0 + 0.825, BRF + 0.3 + i * 0.3, LZ1 + 0.1]} c={YEL} />)}
-      {[2.3, 2.9, 3.5].map(y => <mesh key={y} position={[LX0 + 0.825, BRF + y, LZ1 + 0.45]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.36, 0.02, 6, 18]} /><meshStandardMaterial color={YEL} /></mesh>)}
+      <Box s={[0.06, 2.0, 0.9]} p={[WX0 - 0.02, NAV + 1.0, CL - 4.9]} c="#dfe2e3" /><Box s={[0.06, 2.0, 0.9]} p={[WX0 - 0.02, NAV + 1.0, CL + 4.9]} c="#dfe2e3" />
+      {/* a casa de maquinas do elevador (bloco cinza com escada amarela) foi retirada: nao existe a bordo (Gilney, 13/12/2026) */}
       {/* hidrantes a vante e a faixa de rota de fuga a re, entre as escadas e o guarda-corpo que da para o Pipe Deck */}
       <Hydrant p={[XFB - 0.4, NAV, z1 - 2.2]} rot={Math.PI / 2} /><Hydrant p={[XFB - 0.4, NAV, z0 + 2.2]} rot={Math.PI / 2} />
       <Lane x0={XC + 0.08} x1={XC + 1.0} z0={CL} z1={CL + UP.st1.zl} y={NAV} arrows={[[XC + 0.54, CL + 3], [XC + 0.54, CL + 8]]} dir={-Math.PI / 2} alongZ />
       <Lane x0={XC + 0.08} x1={XC + 1.0} z0={CL - UP.st1.zl} z1={CL} y={NAV} arrows={[[XC + 0.54, CL - 3], [XC + 0.54, CL - 8]]} dir={Math.PI / 2} alongZ />
       {/* guindaste de servico do helideck / de provisoes (Helideck_Service_Crane, DF38160): SWL 10 t, raio de 5,2 a 23,5 m,
-          no NAVI deck a boreste e a re (posicao em x mantida das fotos do tour); plataforma de giro a 8,3 m do conves e lanca a 10,9 m; estivado com a lanca
-          atravessada para bombordo, apoiada no descanso. Distancia ao eixo lida por escala no desenho. */}
-      <group position={[XC + 2.2, NAV, CL - 12.9]}>
-        <Cyl r={0.95} h={8.3} p={[0, 4.15, 0]} c={WHITE} seg={18} />
-        <Cyl r={1.9} h={0.12} p={[0, 8.3, 0]} c={GRAT} seg={20} />
-        {Array.from({ length: 12 }, (_, i) => <Cyl key={i} r={0.025} h={1.1} p={[Math.cos(i * Math.PI / 6) * 1.85, 8.9, Math.sin(i * Math.PI / 6) * 1.85]} c={YEL} seg={6} />)}
-        <mesh position={[0, 9.45, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[1.85, 0.025, 6, 24]} /><meshStandardMaterial color={YEL} /></mesh>
-        <Cyl r={0.7} h={2.4} p={[0, 9.5, 0]} c={WHITE} seg={14} />
-        <Box s={[1.5, 1.9, 1.3]} p={[1.1, 9.5, 0.2]} c={WHITE} /><Box s={[0.05, 0.8, 1.0]} p={[1.87, 9.8, 0.2]} c="#1c3550" rough={0.25} />
-        {/* lanca de 23,5 m com passadico e guarda-corpo, moitao e gato */}
-        <group position={[0, 10.75, 0]} rotation={[0.03, 0, 0]}>
-          <Box s={[0.9, 0.9, 23.5]} p={[0, 0, 11.75]} c={WHITE} />
-          <Box s={[0.6, 0.05, 21]} p={[0.75, 0.35, 11.5]} c={GRAT} />
-          {Array.from({ length: 12 }, (_, i) => <Cyl key={i} r={0.02} h={1.0} p={[1.05, 0.85, 1.5 + i * 1.8]} c={YEL} seg={5} />)}
-          <Box s={[0.04, 0.04, 20]} p={[1.05, 1.35, 11.4]} c={YEL} /><Box s={[0.04, 0.04, 20]} p={[1.05, 0.9, 11.4]} c={YEL} />
-          <Cyl r={0.35} h={0.2} p={[0, 0, 23.4]} rot={[0, 0, Math.PI / 2]} c="#3e444a" seg={14} />
-          <Cyl r={0.02} h={1.6} p={[0, -1.1, 23.4]} c="#2b2f33" seg={5} /><Box s={[0.3, 0.45, 0.25]} p={[0, -2.0, 23.4]} c={YEL} />
-        </group>
-        {/* descanso da lanca, sobre o W/HOUSE deck */}
-        <Box s={[0.25, 10.2, 0.25]} p={[0, 5.1, 6.24]} c={WHITE} /><Box s={[1.4, 0.2, 0.4]} p={[0, 10.2, 6.24]} c={WHITE} />
-      </group>
+          modelo CAD tools/cad/guindastes.py pelo OY-21. No NAVI deck a boreste e a re: 4,83 m a vante da face de re do casario (3 130 mm no OY-21, mais 1,7 m por correcao de Gilney em 13/12/2026) e a
+          12,4 m da linha de centro (planta, por escala); plataforma de giro a 8,3 m do conves e lanca a 10,9 m; estivado com a lanca atravessada
+          para bombordo, 7,1 graus para re, apoiada no descanso do teto do passadico, a 6 240 mm da linha de centro. */}
+      {/* lanca estivada 4 graus para re do traves (7,1 no OY-21): com o pedestal 1,7 m mais a vante, e este angulo que poe as
+          quatro pernas do berco sobre o teto do passadico; com 7,1 graus as duas de re ficavam fora da borda (Gilney, 13/12/2026) */}
+      <group position={[UP.hcrane[0], NAV, UP.hcrane[1]]} rotation={[0, -(Math.PI / 2 + 0.07), 0]}><primitive object={gHeli} /></group>
       {/* ---- escadas de re: do NAV DECK para o conves da sala de briefing ---- */}
       {[1, -1].map(s => { const t = UP.st1, xc = (t.x0 + t.x1) / 2, zt = CL + s * t.zb, ze = CL + s * t.zl
         return <group key={s}>
@@ -519,7 +514,7 @@ export function Upper() {
       <Box s={[HX1 - HX0 + 0.3, 0.12, HZ1 - HZ0 + 0.3]} p={[(HX0 + HX1) / 2, BRF - 0.06, CL]} c="#c3c6c8" />
       <RailSeg a={[HX0, HZ0]} b={[HX1, HZ0]} y={BRF} /><RailSeg a={[HX0, HZ1]} b={[HX1, HZ1]} y={BRF} />
       <RailSeg a={[HX0, CL - UP.st1.zb]} b={[HX0, CL + UP.st1.zb]} y={BRF} />
-      {[[HZ0, CL - 6.0], [CL - 4.5, CL - FWD.hw - 0.05], [CL + FWD.hw + 0.05, CL + 4.5], [CL + 6.0, HZ1]].map(([a, b]) => <RailSeg key={a} a={[HX1, a]} b={[HX1, b]} y={BRF} />)}
+      {[[HZ0, CL - gapR[1]], [CL - gapR[0], CL - FWD.hw - 0.05], [CL + FWD.hw + 0.05, CL + gapR[0]], [CL + gapR[1], HZ1]].map(([a, b]) => <RailSeg key={a} a={[HX1, a]} b={[HX1, b]} y={BRF} />)}
       {/* sala de briefing: porta a re, placa e janelas */}
       <Box s={[RX1 - RX0, 2.7, RZ1 - RZ0]} p={[(RX0 + RX1) / 2, BRF + 1.35, CL]} c={WHITE} rough={0.6} />
       <Box s={[0.05, 2.0, 0.95]} p={[RX0 - 0.02, BRF + 1.0, CL]} c="#dfe2e3" />
@@ -530,13 +525,30 @@ export function Upper() {
       <Box s={[0.4, 0.1, 0.4]} p={[(RX0 + RX1) / 2, BRF + 2.75, RZ1 - 0.5]} c={WHITE} />
       <mesh position={[(RX0 + RX1) / 2 - 0.7, BRF + 2.7 + 3.05, RZ1 - 0.5]} rotation={[0, 0, Math.PI / 2]}><coneGeometry args={[0.3, 1.5, 10, 1, true]} /><meshStandardMaterial color="#f08a1c" side={THREE.DoubleSide} /></mesh>
       {/* mastro, radomes e a caixa vermelha */}
-      <Box s={[0.5, 9, 0.5]} p={[-10.2, BRF + 4.5, CL]} c="#5a6268" /><Box s={[0.2, 0.2, 5]} p={[-10.2, BRF + 7.5, CL]} c="#5a6268" />
-      <Radome p={[-6.6, BRF, CL - 8.5]} r={1.6} /><Radome p={[-6.6, BRF, CL + 8.5]} r={1.6} /><Radome p={[3.5, BRF, CL - 9.5]} r={1.0} /><Radome p={[3.5, BRF, CL + 9.5]} r={1.0} />
+      {/* mastro do navio sobre o teto da sala de briefing, no eixo (Gilney, 13/12/2026), pelo desenho Samsung EF38150 rev. C
+          (arranjo de antenas e agulha magnetica): tronco, plataformas a 3,15, 5,95 e 9,4 m do teto, radar banda X a boreste,
+          torre do radar banda S a bombordo, mastro trelicado ate 15,25 m e antenas de topo (tools/cad/mastro.py).
+          No desenho o centro do tronco fica na caverna 102,6 (x = -9,1); aqui fica em x = -8,0 para o tronco e a escada
+          caberem no teto da sala, que no simulador termina em x = -9,4. PROVISORIO: medidas por escala, +-0,2 m */}
+      <group position={[RX0 + 1.4, BRF + 2.7, CL]}><primitive object={gMastro} /></group>
+      <Radome p={[-6.6, BRF, CL - 8.5]} r={1.6} /><Radome p={[-6.6, BRF, CL + 8.5]} r={1.6} /><Radome p={[-1.6, BRF, CL - 10.8]} r={1.0} /><Radome p={[-1.6, BRF, CL + 10.8]} r={1.0} />
       {/* ponto de encontro a vante da sala de briefing: colunas em laranja e posicoes 1 a 90 */}
       {/* contagem GLOBAL do POB (Gilney, 10/12/2026): 180 posicoes, 90 do lado de bombordo (1 a 90) e 90 do lado de boreste
           (91 a 180), separados por uma coluna em branco de 1,1 m no eixo, entre as listras laranjas dos dois blocos. Numeracao por bordo: PROVISORIA */}
       <Muster x0={MB.x0} x1={MB.x1} z0={CL + MB.zi} z1={CL + MB.zo} y={BRF} cols={MB.cols} rows={MB.rows} alongZ rev />
       <Muster x0={MB.x0} x1={MB.x1} z0={CL - MB.zo} z1={CL - MB.zi} y={BRF} cols={MB.cols} rows={MB.rows} alongZ start={91} rev />
+      {/* passarelas laterais (13/12/2026): da borda de vante do conves ate o pe da rampa de cada acesso, com guarda-corpo dos
+          dois lados e duas longarinas por baixo, da borda do conves a primeira viga da estrutura do helideck */}
+      {[1, -1].map(sd => { const zc = CL + sd * LATW.z, L = LATW.x1 - HX1
+        return <group key={sd}>
+          <Box s={[L, 0.06, LATW.hw * 2]} p={[HX1 + L / 2, BRF - 0.03, zc]} c={GRAT} />
+          {[-1, 1].map(k => <Box key={k} s={[XFB - HX1, 0.2, 0.1]} p={[(HX1 + XFB) / 2, BRF - 0.16, zc + k * (LATW.hw - 0.05)]} c={WHITE} />)}
+          {/* os dois guarda-corpos terminam onde encontram a linha do guarda-corpo da rampa; do lado de dentro, um trecho curto
+              na direcao da rampa fecha a quina */}
+          <RailSeg a={[HX1, zc + sd * LATW.hw]} b={[LATW.px - 0.22, zc + sd * LATW.hw]} y={BRF} />
+          <RailSeg a={[HX1, zc - sd * LATW.hw]} b={[LATW.px + 0.22, zc - sd * LATW.hw]} y={BRF} />
+          <RailSeg a={[LATW.px + 0.22, zc - sd * LATW.hw]} b={[LATW.px + 0.41, zc - sd * 0.41]} y={BRF} />
+        </group> })}
       {/* ---- escadas de vante: do conves da sala de briefing para o helideck ---- */}
       <HeliAccess s={1} /><HeliAccess s={-1} />
       {/* ---- helideck: octogono verde, circulo e H, rede de protecao, trelica de apoio e canhoes de espuma ---- */}
@@ -554,8 +566,8 @@ export function Upper() {
         return <group key={i}>
           <Locker i={i} p={[x, BRF, z]} placa={placaArm} />
           {/* extintores sobre rodas, ao lado do armario (lado de fora): dois de po de 25 kg e um de CO2 de 20 kg com lanca */}
-          <group position={[x + 0.35, BRF, z + sd * 1.25]}><mesh position={[0, 0.6, 0]}><capsuleGeometry args={[0.16, 0.55, 5, 12]} /><meshStandardMaterial color="#c0201c" roughness={0.45} /></mesh><Cyl r={0.12} h={0.05} p={[0, 0.12, 0.2]} rot={[Math.PI / 2, 0, 0]} c="#141516" seg={12} /></group>
-          {sd > 0 && <group position={[x + 0.35, BRF, z + 1.75]}><mesh position={[0, 0.6, 0]}><capsuleGeometry args={[0.13, 0.7, 5, 12]} /><meshStandardMaterial color="#c0201c" roughness={0.45} /></mesh><Cyl r={0.02} h={1.1} p={[0.2, 0.7, 0]} c="#1c1f22" seg={6} /></group>}
+          <group position={[x + 0.3, BRF, z + sd * 0.95]}><mesh position={[0, 0.6, 0]}><capsuleGeometry args={[0.16, 0.55, 5, 12]} /><meshStandardMaterial color="#c0201c" roughness={0.45} /></mesh><Cyl r={0.12} h={0.05} p={[0, 0.12, 0.2]} rot={[Math.PI / 2, 0, 0]} c="#141516" seg={12} /></group>
+          {sd > 0 && <group position={[x + 0.3, BRF, z + 1.45]}><mesh position={[0, 0.6, 0]}><capsuleGeometry args={[0.13, 0.7, 5, 12]} /><meshStandardMaterial color="#c0201c" roughness={0.45} /></mesh><Cyl r={0.02} h={1.1} p={[0.2, 0.7, 0]} c="#1c1f22" seg={6} /></group>}
         </group> })}
       {/* ---- terceiro caminho: passarela sob o helideck, escada para bombordo, patamar do canhao de proa e lance curto ---- */}
       <Box s={[FWD.x1 - HX1, 0.06, FWD.hw * 2]} p={[(HX1 + FWD.x1) / 2, BRF - 0.03, CL]} c={GRAT} />
@@ -583,19 +595,9 @@ export function Upper() {
       {/* rede de protecao, com aberturas nas tres escadas curtas dos patamares dos canhoes */}
       <mesh geometry={rede[0]} position={[0, HELI - 0.35, 0]}><meshBasicMaterial color="#6f7f8c" transparent opacity={0.45} side={THREE.DoubleSide} /></mesh>
       <mesh geometry={rede[1]} position={[0, HELI - 0.35, 0]}><meshBasicMaterial color="#e9eef1" side={THREE.DoubleSide} /></mesh>
-      {[-7, 0, 7].map(z => <group key={z}>
-        <Box s={[r * 2 - 2, 0.5, 0.4]} p={[cx, HELI - 0.75, CL + z]} c={WHITE} />
-        {z !== 0 && <Box s={[15.5, 0.4, 0.4]} p={[XFB + 6.6, (BRF - 1 + HELI - 1) / 2 - 1.2, CL + z]} r={[0, 0, 0.42]} c={WHITE} />}
-      </group>)}
-      {/* colunas do helideck, do piso do castelo de proa ate a estrutura sob o piso verde, com sapata, cabeca e travamento
-          (posicoes PROVISORIAS: ver COLS em nav.ts) */}
-      {COLS.map(([x, z]) => <group key={`${x}${z}`}>
-        <Cyl r={0.3} h={HELI - 1.0 - DECK_B} p={[x, (HELI - 1.0 + DECK_B) / 2, z]} c={WHITE} seg={14} />
-        <Box s={[1.0, 0.06, 1.0]} p={[x, DECK_B + 0.03, z]} c={WHITE} /><Box s={[0.9, 0.3, 0.9]} p={[x, HELI - 1.15, z]} c={WHITE} />
-      </group>)}
-      {[[0, 1], [2, 3], [3, 4]].map(([i, j]) => { const [ax, az] = COLS[i], [bx, bz] = COLS[j], L = Math.hypot(bx - ax, bz - az), yaw = -Math.atan2(bz - az, bx - ax)
-        return [4.5, 10.5].map(y => <Box key={`${i}${y}`} s={[L, 0.3, 0.3]} p={[(ax + bx) / 2, y, (az + bz) / 2]} r={[0, yaw, 0]} c={WHITE} />) })}
-      {[-8, -3, 3, 8].map(k => <Box key={k} s={[0.4, 0.5, r * 2 - 2]} p={[cx + k, HELI - 0.75, CL]} c={WHITE} />)}
+      {/* estrutura de apoio em aco (4 colunas H800x300, quadros de tubos em +36600 e +31615, trelica entre +43250 e +46800) e
+          armacao de aluminio I470, pelo AY-06 da Bayards (tools/cad/helideck.py). Origem do modelo: centro, no topo do piso. */}
+      <group position={[cx, HELI, CL]}><primitive object={gDeck} /></group>
       {/* tres canhoes: proa, boreste e bombordo do helideck, cada um em sua plataforma, apontados para o centro */}
       {/* estrados atras dos canhoes, um degrau acima do patamar, para alcancar a manopla */}
       {PLATS.map((q, i) => <group key={i} position={[q.c[0], HL, q.c[1]]} rotation={[0, -Math.atan2(q.u[1], q.u[0]), 0]}>

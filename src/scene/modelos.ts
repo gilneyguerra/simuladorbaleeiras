@@ -21,14 +21,24 @@ import uArm from '../modelos/armario-botoeira.glb?url'
 import uPunho from '../modelos/punho-cabo-remoto.glb?url'
 import uRold from '../modelos/roldana-conves.glb?url'
 import uEscada from '../modelos/escada-quebra-peito.glb?url'
+import uAncora from '../modelos/ancora-15t.glb?url'
+import uGuind from '../modelos/guindaste-oc3932kce.glb?url'
+import uGuindHeli from '../modelos/guindaste-helideck.glb?url'
+import uHelideck from '../modelos/helideck.glb?url'
+import uMastro from '../modelos/mastro.glb?url'
 import uTrip from '../modelos/tripulante.glb?url'
 import uTripLeve from '../modelos/tripulante-leve.glb?url'
 import uNavio from '../modelos/navio-laguna-star.glb?url'
 
-const URLS = { baleeira: uBaleeira, bote: uBote, turco: uTurco, moitao: uMoitao, guincho: uGuincho, polias: uPolias, poliaAj: uPoliaAj, sa35: uSa35, w50: uW50, armario: uArm, punho: uPunho, roldana: uRold, cabo: uCabo }
+const URLS = { baleeira: uBaleeira, bote: uBote, turco: uTurco, moitao: uMoitao, guincho: uGuincho, polias: uPolias, poliaAj: uPoliaAj, sa35: uSa35, w50: uW50, armario: uArm, punho: uPunho, roldana: uRold, cabo: uCabo, guindaste: uGuind, guindHeli: uGuindHeli, helideck: uHelideck, mastro: uMastro, ancora: uAncora }
 export type NomeModelo = keyof typeof URLS
 /** Nos moveis de cada modelo (nomes dados no CAD). */
 const MOVEIS: Record<NomeModelo, string[]> = {
+  // guindastes (tools/cad/guindastes.py): o pedestal e o descanso ficam soltos, para a cena esconder o que o navio ja tem
+  guindaste: ['PEDESTAL', 'DESCANSO'], guindHeli: ['PEDESTAL', 'DESCANSO'],
+  mastro: [],              // mastro sobre o teto da sala de briefing (tools/cad/mastro.py, desenho EF38150)
+  helideck: [],            // estrutura de aco e armacao de aluminio do helideck (tools/cad/helideck.py)
+  ancora: ['CABECA'],      // ferro de 15 t (tools/cad/ancora.py): a cruz com as patas gira no pino
   baleeira: ['ESCOTILHA_LATERAL', 'GATO_VANTE_LINGUA', 'GATO_RE_LINGUA', 'TRAVA_DE_TORCAO_VANTE', 'TRAVA_DE_TORCAO_RE', 'CINTA_DE_SEGURANCA', 'ESLINGA_DE_MANUTENCAO', 'HELICE', 'ALAVANCA_DE_LIBERACAO', 'LINGUETA_HIDROSTATICA', 'PUNHO_CABO_REMOTO', 'PORTA_DE_RE_BB', 'PORTA_DE_RE_BE', 'TETO_E_TORREdomo_de_acrilico', 'TETO_E_TORREescotilha_de_vante', 'TETO_E_TORREpunho_escotilha_de_vante'],
   turco: ['BRACO_PRINCIPAL', 'BRACO_SUPERIOR', 'TIRANTE', 'PINO_SEGURANCA', 'PEIA', 'TRIANGULO_DA_PEIA', 'BATENTE'],
   guincho: ['TAMBOR', 'ALAVANCA_DO_FREIO', 'ALAVANCA_DA_BOMBA', 'ESTRUTURAmanivela_haste', 'ESTRUTURAmanivela_braco', 'ESTRUTURAmanivela_punho'],      // a manivela guardada fica solta: some do suporte quando o executante a pega
