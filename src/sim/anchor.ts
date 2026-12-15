@@ -36,7 +36,7 @@ export const SEABED = WATER_Y - DEPTH
 export const STOP_LEN = 4.75, ALVO = (ORDER + 1) * CHAIN.shot - STOP_LEN, TOL = 2
 /** Elo a uma distancia `dist` do ferro: devolve n se for um dos n elos amarelos que marcam o quartel n, ou 0. */
 export const markAt = (dist: number) => { const n = Math.round(dist / CHAIN.shot); return n >= 1 && Math.abs(dist - n * CHAIN.shot) <= (n * LINK) / 2 ? n : 0 }
-const AX0 = 26.6, HAWSE_Y = DECK_B - 1.9, RING0 = DECK_B - 2.2, ALEN = 3.4
+const AX0 = 26.6, HAWSE_Y = DECK_B - 1.9, RING0 = DECK_B - 2.2, ALEN = 5.33      // ALEN: do topo da manilha ao fundo da cruz do ferro de 15 t (desenho KHC-15000: 5 418 mm no total)
 export const TOUCH = RING0 - (SEABED + ALEN)                    // amarra paga quando a cruz do ferro toca o fundo
 const ease = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k) }
 const ORD = ['Primeiro', 'Segundo', 'Terceiro', 'Quarto', 'Quinto', 'Sexto', 'Sétimo', 'Oitavo']

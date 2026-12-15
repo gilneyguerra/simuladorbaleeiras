@@ -1,4 +1,4 @@
-import { BEAM, BRF, COLETES, DECK_B, MB, MK, PASS, bolaB } from './nav'
+import { BEAM, BRF, COLETES, DECK_B, MB, MK, PASS, UP, bolaB } from './nav'
 import { M } from './state'
 import { PICK } from './fire'
 import * as sfx from './sfx'
@@ -36,11 +36,15 @@ function estBrf(sb: boolean): Est {
   const bola = (n: number): V2 => { const k = n - 1, ci = Math.floor(k / MB.rows), ri = k % MB.rows; return [MB.x1 - (ri + 0.5) * rw, z1 - (ci + 0.5) * cw] }
   const cx = COLETES[sb ? 1 : 0]
   return { nome: `Ponto de encontro da sala de briefing · ${sb ? 'boreste' : 'bombordo'}`, curto: `sala de briefing, ${sb ? 'boreste' : 'bombordo'}`, y: BRF, sb, brf: true, n0: sb ? 91 : 1, bal: 0,
-    // caixa junto ao guarda-corpo de fora, a re; escaninho na antepara lateral da sala; coordenador na quina de vante da sala
-    caixa: cx.c, caixaN: cx.n, esc: [-5.0, CL + s * 5.0], escN: [0, s], osc: [-3.85, CL + s * 5.5], oscYaw: [0.2, s], ent: [-13.5, CL + s * 11.4], face: [1, 0], bola,
+    // caixa junto ao guarda-corpo de fora, a re; escaninho na antepara de VANTE da sala, voltado para vante, nos dois bordos
+    // (correcao de Gilney, 13/12/2026; antes estava na antepara lateral); coordenador junto ao eixo, na coluna em branco entre os dois blocos (PROVISORIO)
+    caixa: cx.c, caixaN: cx.n, esc: [UP.room[1], CL + s * 4.3], escN: [1, 0], osc: [-2.95, CL + s * 0.75], oscYaw: [0.3, s], ent: [-13.5, CL + s * 11.4], face: [1, 0], bola,
     // fase 0: da escada ate o coordenador, por fora; fase 1: pelo corredor de re ate a faixa vazia ao lado da coluna (a coluna seguinte) e dai a bola
-    rota: (fase, b) => fase === 0 ? [[-12.2, CL + s * 9.9, 0], [-10.5, CL + s * 9.75, 1.6], [-5.0, CL + s * 5.95, 1.3], [-3.9, CL + s * 6.35, 0.9]]
-      : [[-2.8, CL + s * 6.35, 0], [-2.8, b![1] - cw, 0], [b![0], b![1] - cw, 0], [b![0], b![1], 0]] }
+    // fase 0: da escada, por fora, ate a quina de vante da sala; dai para dentro, rente a antepara de vante (faixa de ida):
+    // para no escaninho e segue ate o coordenador, junto ao eixo. fase 1: volta para fora pela faixa vizinha (sentido
+    // contrario, sem cruzar a ida) ate a faixa vazia ao lado da sua coluna, e dai a bola
+    rota: (fase, b) => fase === 0 ? [[-12.2, CL + s * 9.9, 0], [-10.5, CL + s * 9.75, 1.6], [-5.0, CL + s * 5.95, 0], [-3.05, CL + s * 5.9, 0], [-3.05, CL + s * 4.3, 1.3], [-3.05, CL + s * 1.6, 0.9]]
+      : [[-2.6, CL + s * 1.6, 0], [-2.6, b![1] - cw, 0], [b![0], b![1] - cw, 0], [b![0], b![1], 0]] }
 }
 function estBal(sb: boolean): Est {
   const m = (p: V2) => mir(p, sb), s = sb ? -1 : 1

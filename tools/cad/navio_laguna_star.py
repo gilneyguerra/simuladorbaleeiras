@@ -292,15 +292,15 @@ def monta():
              ("ASSENTOS_DOS_QUEIMADORES", ped, "#8f979d", 0.8)]
     for nome, malha in T.monta(Malha).items():
         pecas.append((nome, malha, CORES.get(nome, "#b0b4b8"), 0.85))
-    cas, pas, mas, hel, esc = T.casario(Malha, hb, ZC)
-    pecas += [("CASARIO_PROVISORIO", cas, "#f2f4f5", 0.9), ("PASSADICO_PROVISORIO", pas, "#f2f4f5", 0.9), ("MASTRO", mas, "#f2f4f5", 0.8),
-              ("HELIPONTO", hel, "#3f6b4f", 0.9), ("TORRE_DE_ESCADAS_DO_CASARIO", esc, "#dfe3e6", 0.9)]
+    import navio_casario as K                              # casario pelo Arranjo Geral GY-04 (13/12/2026), no lugar do PROVISORIO
+    for nome, (malha, cor) in K.casario(Malha, hb, ZC).items():
+        pecas.append((nome, malha, cor, 0.9))
     return pecas
 
 
 if __name__ == "__main__":
     pecas = monta()
-    saida = os.path.join(AQUI, "..", "..", "modelos", "navio-laguna-star.glb")
+    saida = os.environ.get("NAVIO_SAIDA") or os.path.join(AQUI, "..", "..", "modelos", "navio-laguna-star.glb")
     grava(saida, pecas)
     tudo = np.vstack([m.dados()[0] for _, m, _, _ in pecas])
     print("gravado", os.path.normpath(saida), os.path.getsize(saida), "bytes;", sum(len(m.t) for _, m, _, _ in pecas), "triangulos")

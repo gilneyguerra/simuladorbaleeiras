@@ -108,16 +108,19 @@ def monta(Malha):
     rk.caixa(43.0, 75.5, 36.0, 36.4, -2.0, 2.0)                                   # passarela de manuseio dos risers, na linha de centro
 
     # ------------------------------------------------ guindastes de lanca articulada: pedestal, plataforma, cabine e lanca em repouso
-    def guindaste(g, x, z, plat, sentido, comp):
-        g.cilindro(x, z, 2.0, 19.0, plat, 20); g.caixa(x - 3.1, x + 3.1, plat, plat + 0.3, z - 2.6, z + 2.6)
+    # Os guindastes sao NOV OC3932KCE (tools/cad/guindastes.py, pelo arranjo geral iQ0400418-G0001). Aqui ficam os pedestais
+    # (pecas PEDESTAIS_...) e um volume simples do guindaste (pecas GUINDASTES_...), que o simulador troca pelo modelo CAD.
+    def guindaste(nome, x, z, plat, sentido, comp):
+        p, g = m("PEDESTAIS_" + nome), m("GUINDASTES_" + nome)
+        p.cilindro(x, z, 1.925, 19.0, plat - 2.0, 20)          # ate a interface com o trecho de 2,5 m do pedestal que vem com o guindaste
         g.cilindro(x, z, 1.5, plat + 0.3, plat + 4.0, 16); g.caixa(x - 2.2, x + 2.8 * sentido if sentido > 0 else x + 2.2, plat + 4.0, plat + 5.6, z - 1.6, z + 1.6)
         g.caixa(x - 3.2 * sentido - 1.2, x - 3.2 * sentido + 1.2, plat + 5.6, plat + 7.6, z - 1.3, z + 1.3)     # contrapeso
         a = (x + 1.0 * sentido, plat + 7.0, z); b = (x + sentido * comp * 0.55, plat + 4.6, z); c = (x + sentido * comp, plat + 7.2, z)
         barra(g, a, b, 1.5); barra(g, b, c, 1.1)
-    guindaste(m("GUINDASTES_DE_RE"), 40.4, -18.9, 35.5, 1, 33.0)          # n. 4 (bombordo, re): lanca sobre os risers
-    guindaste(m("GUINDASTES_DE_RE"), 78.0, 18.9, 35.5, -1, 33.0)          # n. 3 (boreste)
-    guindaste(m("GUINDASTES_DE_VANTE"), 127.1, -18.9, 40.3, 1, 26.5)         # n. 2 (bombordo, vante): lanca sobre o conves de tubos
-    guindaste(m("GUINDASTES_DE_VANTE"), 127.1, 18.9, 40.3, 1, 26.5)          # n. 1 (boreste, vante)
+    guindaste("DE_RE", 40.4, -18.9, 35.5, 1, 28.3)          # n. 4 (bombordo, re): lanca sobre os risers
+    guindaste("DE_RE", 78.0, 18.9, 35.5, -1, 28.3)          # n. 3 (boreste)
+    guindaste("DE_VANTE", 127.1, -18.9, 40.3, 1, 28.3)      # n. 2 (bombordo, vante): lanca sobre o conves de tubos
+    guindaste("DE_VANTE", 127.1, 18.9, 40.3, 1, 28.3)       # n. 1 (boreste, vante)
 
     # ------------------------------------------------ moonpool: portico do BOP, modulos laterais, piso de perfuracao
     bop = m("PORTICO_E_BOP")

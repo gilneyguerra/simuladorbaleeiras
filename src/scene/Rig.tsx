@@ -53,7 +53,7 @@ export function Rig() {
   const tpD = useRef(4.2)
   const tetoY = useRef(99), tpC = useRef(4.2), holdPrev = useRef(-1), bordoPrev = useRef(false), dentroPrev = useRef(false)
   ;(window as unknown as { __tow?: unknown }).__tow = { n: TOW.n, plt: PLT.stand, tie: PLT.tie, valve: TOW.valve, lever: TOW.stand }
-  ;(window as unknown as { __sim?: unknown }).__sim = { floorAt, bl: BL, eb: EB, ld: LD, lads: LADS, rafts: RAFTS, time: () => M.time, swing: () => M.swing, rs: RS, ab: AB, est: EST, alLiga: alarmeLiga, alPara: alarmePara, abStep: (n: number) => { for (let i = 0; i < n; i++) stepMuster(0.1) }, foam: FM, pos: pos.current, free: free.current, info: gl.info, raft: RB, anc: A, snd: sfx.estado,   // leitura para testes
+  ;(window as unknown as { __sim?: unknown }).__sim = { floorAt, blocked, bl: BL, eb: EB, an: A, ld: LD, lads: LADS, rafts: RAFTS, time: () => M.time, swing: () => M.swing, rs: RS, ab: AB, est: EST, alLiga: alarmeLiga, alPara: alarmePara, abStep: (n: number) => { for (let i = 0; i < n; i++) stepMuster(0.1) }, foam: FM, pos: pos.current, free: free.current, info: gl.info, raft: RB, anc: A, snd: sfx.estado,   // leitura para testes
     // auxilio de teste: leva o executante a um ponto (piso mais proximo de y), olhando na direcao yaw
     tp: (x: number, y: number, z: number, yaw = Math.PI) => { const f = free.current; pos.current.set(x, nearestFloor(x, z, y) + EYE, z); f.on = true; f.step = R.step?.id ?? ''; f.yaw = yaw; f.pitch = -0.25; f.floor = pos.current.y - EYE } }
   useFrame((_, dtRaw) => {

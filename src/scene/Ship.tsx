@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import * as THREE from 'three'
 import { Box, Cyl } from './util'
 import { BEAM, XFB } from '../sim/nav'
-import { modeloDoNavio } from './modelos'
+import { modelo, modeloDoNavio } from './modelos'
 import { WATER_Y } from '../sim/dims'
 
 // Navio a re do Pipe Deck e barco "Zodiac Star", para os cortes de camera externos.
@@ -23,8 +23,8 @@ import { WATER_Y } from '../sim/dims'
 // docs/NAVIO-HY04.md, "Encaixe no simulador"). Encurta-lo muda escadas, passarelas e estacoes: fica para depois da conferencia.
 const CL = -BEAM / 2
 export const NAVIO_X0 = 196.6, NAVIO_Y0 = 29.7, CORTE = -80
-const FORA = ['CASTELO_DE_PROA', 'ESTRUTURA_DE_APOIO_A_VANTE', 'GUINDASTES_DE_VANTE', 'MODULO_DE_LAMA_E_SACARIA', 'CONVES_DE_TUBOS_EL_36000', 'TUBOS_E_REVESTIMENTOS',
-  'PASSARELAS_PARA_O_CASARIO', 'CONVES_DO_BOTE_DE_RESGATE_PROVISORIO', 'CASARIO_PROVISORIO', 'PASSADICO_PROVISORIO', 'MASTRO', 'HELIPONTO', 'TORRE_DE_ESCADAS_DO_CASARIO']
+const FORA = ['CASTELO_DE_PROA', 'ESTRUTURA_DE_APOIO_A_VANTE', 'GUINDASTES_DE_VANTE', 'PEDESTAIS_DE_VANTE', 'GUINDASTES_DE_RE', 'MODULO_DE_LAMA_E_SACARIA', 'CONVES_DE_TUBOS_EL_36000', 'TUBOS_E_REVESTIMENTOS',
+  'PASSARELAS_PARA_O_CASARIO', 'CONVES_DO_BOTE_DE_RESGATE_PROVISORIO', 'CASARIO_COSTADO_ATE_O_DECK_C', 'CASARIO_CONVESES', 'CASARIO_ANTEPARAS', 'PASSADICO', 'MASTRO', 'HELIPONTO', 'ESCADAS_DA_FACE_DE_RE']
 const CASCO = ['CASCO_OBRAS_VIVAS', 'CASCO_COSTADO', 'CONVES_PRINCIPAL', 'MOONPOOL_E_AREA_REBAIXADA']
 
 /** Navio a re do casario: o modelo 3D ate o corte e, dai para vante, os blocos sob o Pipe Deck (que sao do simulador). */
@@ -36,9 +36,15 @@ export function ShipAft({ deckY }: { deckY: number }) {
       const mt = o.material as THREE.MeshStandardMaterial; mt.clippingPlanes = plano; mt.clipShadows = true }
     g.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = false; m.receiveShadow = true } })
     return g }, [])
+  // guindastes n. 4 (bombordo) e n. 3 (boreste): modelo CAD do NOV OC3932KCE no lugar do volume simples do navio. Posicoes dos Plot
+  // Plans (40,4 e 78,0 m da PP de re; plataforma a 35,5 m; 18,9 m da linha de centro); o ponto de referencia fica 0,5 m acima da
+  // plataforma. O n. 4 estiva para vante, sobre os risers, e o n. 3 para re. PROVISORIO: onde cada lanca apoia (sem descanso aqui).
+  const g34 = useMemo(() => [0, 1].map(() => { const m = modelo('guindaste'); m.no('DESCANSO').visible = false; return m.raiz }), [])
   return (
     <group>
       <group position={[-NAVIO_X0, -NAVIO_Y0, CL]} scale={[1, 1, -1]}><primitive object={navio} /></group>
+      <group position={[40.4 - NAVIO_X0, 36.0 - NAVIO_Y0, CL + 18.9]}><primitive object={g34[0]} /></group>
+      <group position={[78.0 - NAVIO_X0, 36.0 - NAVIO_Y0, CL - 18.9]} rotation={[0, Math.PI, 0]}><primitive object={g34[1]} /></group>
       {/* obras vivas do trecho que continua em caixa (do corte ate a antepara de vante), ate a linha de base: calado de 12,0 m */}
       <Box s={[XFB - CORTE, WATER_Y + 0.5 + NAVIO_Y0, BEAM + 0.08]} p={[(XFB + CORTE) / 2, (WATER_Y + 0.5 - NAVIO_Y0) / 2, CL]} c="#8a2f24" rough={0.85} />
       {/* bloco do Pipe Deck, a re do casario (os tubos e as passarelas estao em Upper.tsx) */}

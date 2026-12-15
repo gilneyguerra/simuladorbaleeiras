@@ -6,12 +6,14 @@ para nao tirar do lugar nada do que ja esta montado sobre o casco:
     borda do castelo fica a 28,1 m: a forma entre 19,0 e 28,1 m e apertada na altura para caber entre 19,0 e 23,5 m, de modo
     que o contorno de cima e o comprimento total (218,0 m) sao os do navio;
   - abertura do moonpool no fundo (SHIP.moonpool: 89,6 a 115,2 m, 6 m para cada bordo), aberta aqui nas cavernas.
-O arquivo traz so as cavernas (meia secao de cada uma); o index.html do Twin monta as chapas, os conveses e o moonpool.
+O arquivo traz as cavernas (meia secao de cada uma) de re ate x = 176 m e, dali ate a roda de proa, a superficie lisa
+da proa feita no CAD (tools/cad/proa_twin.py -> navio/proa_twin.json: linhas d'agua de z constante, com as normais da
+superficie). O index.html do Twin monta as chapas, os conveses e o moonpool.
 Cada caverna: [x, [y, z, y, z, ...] da linha de centro do fundo ate a linha da pintura (12 m), [y, z, ...] da pintura a borda].
 
 Uso: python tools/cad/navio_casco_twin.py saida.js
 """
-import json, math, sys
+import json, math, os, sys
 import numpy as np
 import navio_laguna_star as N
 
@@ -80,11 +82,29 @@ def monta():
 
 
 if __name__ == "__main__":
-    cav = monta()
+    cav = [c for c in monta() if c[0] <= X_CASTELO + 1e-6]            # da popa ate 176 m; dali para vante vale a proa do CAD
+    proa = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "navio", "proa_twin.json")))
+    # emenda em 176 m: a caverna (interpolada em linha reta entre os niveis) e a proa do CAD diferem ate 0,1 m; a proa e
+    # puxada para a caverna na primeira coluna e volta a forma do CAD ate 4 m a vante, sem degrau na emenda
+    c = cav[-2]; sec = np.array(c[1] + c[2], float).reshape(-1, 2)
+    for i, z in enumerate(proa["z"]):
+        if z > Z_CONVES + 1e-6:
+            alvo = sec[-1, 0]                                           # acima do conves: costado a prumo, como a caverna do castelo
+        elif z <= 1e-6:
+            alvo = sec[sec[:, 1] <= 1e-6, 0].max()
+        else:
+            k = np.argsort(sec[:, 1], kind="stable"); alvo = float(np.interp(z, sec[k, 1], sec[k, 0]))
+        linha = proa["pos"][i]; d = alvo - linha[0][1]
+        for q in linha:
+            w = 1 - (q[0] - X_CASTELO) / 4.0
+            if w <= 0:
+                break
+            q[1] = round(q[1] + d * w * w * (3 - 2 * w), 3)
     dados = {"fonte": "Linhas do HY-04 (Samsung, cascos 1907 e 1908), digitalizadas em tools/cad/navio_laguna_star.py do Simulador de Baleeiras",
-             "conves": Z_CONVES, "castelo": Z_CASTELO, "x_castelo": X_CASTELO, "pintura": PINTURA, "n1": N1, "n2": N2, "cavernas": cav}
+             "conves": Z_CONVES, "castelo": Z_CASTELO, "x_castelo": X_CASTELO, "pintura": PINTURA, "n1": N1, "n2": N2, "cavernas": cav, "proa": proa}
     txt = ("// Casco pelas linhas do HY-04. Gerado por tools/cad/navio_casco_twin.py (Simulador de Baleeiras); nao editar a mao.\n"
            "// Cada caverna: [x a partir da PP de re, meia secao do fundo ate a pintura (y, z, y, z, ...), meia secao da pintura a borda].\n"
+           "// proa: costado de boreste de x = 176 m ate a roda (tools/cad/proa_twin.py), em linhas d'agua de z constante: pos e nor [linha][ponto][x, y, z].\n"
            "window.CASCO_HY04 = " + json.dumps(dados, ensure_ascii=False, separators=(",", ":")) + ";\n")
     open(sys.argv[1], "w", encoding="utf-8").write(txt)
     print(len(cav), "cavernas;", len(txt), "bytes; ultima em x =", cav[-1][0])

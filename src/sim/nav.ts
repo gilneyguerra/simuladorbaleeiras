@@ -80,22 +80,38 @@ export const BOW = {
 // Alturas com fonte (DF38160 p. 4, 10112-0002): NAV.BRI ao W/HOUSE deck = 3 100 mm; helideck em EL +47450, com o Deck C
 // em +29700 (NB5813) = 17,75 m acima do Deck C.
 // Pipe Deck na mesma altura do Deck E (Gilney, 09/12/2026)
-export const NAV = 9.9, BRF = 13.0, HELI = 17.75, PIPE = 6.6
+// BRF: conves de recepcao do helideck (teto do passadico), EL +43250 no AY-06 (10112-3004) = 13,55 m acima do Deck C do simulador (29,7 m)
+export const NAV_Z = -7.7          // borda do NAV DECK a bombordo: a face do casario
+export const NAV = 9.9, BRF = 13.55, HELI = 17.75, PIPE = 6.6
 const CLZ = -BEAM / 2
 export const UP = {
-  navZ0: -36.05, navZ1: LAT_Z - 0.15,                         // NAV DECK: teto do casario e as varandas dos dois bordos
+  // NAV DECK: so o teto do casario. Os Decks E e NAV NAO tem a varanda lateral; ela so existe ate o Deck D (Gilney, 13/12/2026)
+  navZ0: -BEAM - NAV_Z + 0.15, navZ1: NAV_Z - 0.15,
+  // o teto do passadico (conves da sala de briefing, "house") continua com 12 m de meia-largura, em balanco sobre a passagem
+  // paredes do passadico no NAV DECK: retangulo inteiro, da face de re (junto as escadas) a face de vante, nos dois bordos
+  // (Gilney, 13/12/2026: nao ha vazio na quina de re). Meia-largura de 9,3 m: alem da faixa verde junto a parede sobra piso
+  // cinza ate o pedestal do guindaste, como na foto. PROVISORIO ate a adequacao dos conveses pelo arranjo geral
+  wh: [XC + 2.3, 1.2, CLZ - 9.3, CLZ + 9.3] as [number, number, number, number],
+  // asas do passadico, uma por bordo: patamar de piso verde que vai ate a boca toda, para o piloto ver o costado (Gilney,
+  // 13/12/2026, com fotos). Posicao no comprimento pelo GY-04: de 184,3 a 189,0 m da PP de re. PROVISORIO: borda-falsa
+  wing: { x0: -3.5, x1: 1.2 },   // 4,7 m de comprimento (GY-04), com a ponta de vante alinhada a face de vante do passadico
+  // pedestal do guindaste de servico do helideck: 12,4 m do eixo (OY-21, por escala); 1,7 m mais a vante que antes, longe
+  // da escada de boreste (Gilney, 13/12/2026)
+  // 12,1 m do eixo (era 12,4): o pedestal inteiro fica dentro do guarda-corpo da borda, que antes o atravessava
+  hcrane: [XC + 4.83, CLZ - 12.1] as [number, number],
   // casa do passadico: a face de re fica a uma escada (1,2 m) e uma faixa de rota de fuga (cerca de 1 m) do guarda-corpo de re
   // do NAV DECK, que da para o Pipe Deck (foto e correcao de Gilney, 09/12/2026). PROVISORIO: a face de vante foi mantida.
-  house: [XC + 2.3, 5.5, CLZ - 12, CLZ + 12] as [number, number, number, number],
-  lift: [-13.6, -10.8, CLZ - 2.2, CLZ + 2.2] as [number, number, number, number],    // casa de maquinas do elevador: agora sobre o conves da sala de briefing, a re (PROVISORIO)
+  // face de vante: no alinhamento do fim da asa (foto e correcao de Gilney, 13/12/2026). No AY-06 (10112-6001) o conves de
+  // recepcao termina 6,8 m a re da antepara de vante do casario, isto e, em x = 1,2; dai saem as passarelas para o helideck
+  house: [XC + 2.3, 1.2, CLZ - 12, CLZ + 12] as [number, number, number, number],
   room: [-9.4, -3.4, CLZ - 5, CLZ + 5] as [number, number, number, number],           // sala de briefing: a re; a vante dela fica o ponto de encontro (Gilney, 09/12/2026)
-  muster: [-2.2, 3.4, CLZ - 8.2, CLZ + 8.2] as [number, number, number, number],     // ponto de encontro do conves da sala de briefing
+  muster: [-2.4, 0.9, CLZ - 9.5, CLZ + 9.5] as [number, number, number, number],     // ponto de encontro do conves da sala de briefing
   // escadas do NAV DECK para o conves da sala de briefing, uma por bordo: junto a face de re da casa do passadico, subindo no
   // sentido BB/BE, de dentro para fora; no topo ha um patamar e vira-se para vante (video e correcao de Gilney, 09/12/2026).
   // za, zb: distancia do pe e do topo ao eixo; zl: fim do patamar. PROVISORIO: comprimento e posicao do pe.
   st1: { x0: XC + 1.05, x1: XC + 2.25, za: 6.2, zb: 10.8, zl: 12 },
   // (o acesso ao helideck esta em HACC, abaixo)
-  heli: { cx: 19, r: 11.1 },                                  // helideck: octogono de 22,2 m entre faces (Helideck.pdf, 10112-0001). Centro: PROVISORIO
+  heli: { cx: 19.522, r: 11.1 },                              // helideck: octogono de 22,2 m entre faces; centro 11,522 m a vante da antepara de vante do casario (AY-06, 10112-3001: 322 mm a vante da caverna 138)
   // passarelas do Pipe Deck para o Deck E: saem da borda de vante do Pipe Deck nas fiadas B e C, a 6,24 m de cada lado do
   // eixo (planta do Pipe Deck enviada por Gilney em 09/12/2026), e chegam ao passadico de re do Deck E. Largura: PROVISORIO
   // Saindo do Deck E: 4 degraus subindo, plato, e 4 degraus descendo ja no Pipe Deck (Gilney, 09/12/2026)
@@ -131,6 +147,10 @@ export function HACC(s: number) {
   const at = (d: number, a: number): V2 => [F[0] + n[0] * d + t[0] * a, F[1] + n[1] * d + t[1] * a]
   return { n, t, F, at, D: 2.15, a0: -1.85, ramp: 2.0, stair: 3.6, rise: 0.5, top: 1.2, sa: PAT.sa }
 }
+/** Passarela lateral de cada bordo (13/12/2026): liga a borda de vante do conves da sala de briefing ao pe da rampa do acesso
+ *  ao helideck. z: distancia do eixo; x1: ate onde vai (um pouco alem do pe da rampa). No AY-06 as passarelas laterais ficam a
+ *  6,24 m do eixo e sobem por uma escada a 28,57 graus; aqui seguem o pe da rampa existente. PROVISORIO. */
+export const LATW = ((h) => { const p = h.at(h.D, h.a0 - h.stair - h.ramp); return { z: p[1] - CLZ, x1: p[0] + 0.45, hw: 0.6, px: p[0] } })(HACC(1))
 /** Piso inclinado ou plano num retangulo girado: comeca em o, segue dir por len, meia-largura hw, altura de h0 a h1. */
 const obl = (o: V2, dir: V2, len: number, hw: number, h0: number, h1: number): Surf => {
   const A = (x: number, z: number) => (x - o[0]) * dir[0] + (z - o[1]) * dir[1], Bp = (x: number, z: number) => -(x - o[0]) * dir[1] + (z - o[1]) * dir[0]
@@ -146,12 +166,12 @@ const obl = (o: V2, dir: V2, len: number, hw: number, h0: number, h1: number): S
  *  zs: topo da escada / inicio do patamar; zl: fim do patamar; zc: eixo do lance curto; top: comprimento do lance curto. */
 export const FWD = { xf: UP.heli.cx + UP.heli.r, x0: UP.heli.cx + UP.heli.r + 2.4, x1: UP.heli.cx + UP.heli.r + 3.6, hw: 0.6, zs: 3.6, zl: 6.6, zc: 4.1, top: 1.2 }
 /** Armarios vermelhos das palamentas de combate a incendio, ao lado das antenas redondas de vante: [x, z] bombordo e boreste. */
-export const ARMARIOS: [number, number][] = [[4.55, CLZ + 7.4], [4.55, CLZ - 7.4]]
+export const ARMARIOS: [number, number][] = [[0.5, CLZ + 10.2], [0.5, CLZ - 10.2]]   // junto a borda de vante, por fora do ponto de encontro (13/12/2026: o conves ficou 4,3 m mais curto)
 /** Ponto de encontro em frente a sala de briefing (contagem global do POB, usado no alarme de gas): dois blocos de 90 bolas,
  *  com uma coluna em branco no eixo. Recolhido em 10/12/2026 para ficar livre das antenas redondas de vante (que tampavam as
  *  bolas 10 e 180) e para deixar um corredor junto a antepara da sala, onde ficam os escaninhos dos cartoes T.
  *  zi, zo: distancia ao eixo da borda de dentro e da de fora de cada bloco. PROVISORIO: todas as medidas. */
-export const MB = { x0: -2.2, x1: 3.4, zi: 0.55, zo: 8.2, cols: 9, rows: 10 }
+export const MB = { x0: -2.4, x1: 0.9, zi: 0.55, zo: 9.5, cols: 15, rows: 6 }   // 13/12/2026: 15 colunas de 6, porque o conves ficou mais curto
 /** Ponto de encontro das baleeiras: fica no DECK B, em frente as balsas (correcao de Gilney, 10/12/2026: e la que todos se
  *  agrupam em todos os alarmes, menos o de gas; depois da contagem sobem as escadas para as baleeiras). Bombordo; boreste e
  *  o espelho. As bolas foram redistribuidas para haver passagem sem atravessar quem ja esta em posicao: colunas de 6 bolas,
@@ -170,7 +190,7 @@ export function bolaB(n: number): [number, number, number] {
  *  (n: de onde a pessoa chega). Ordem: sala de briefing BB, BE; Deck B bombordo (baleeira 2), Deck B boreste (baleeira 1).
  *  No Deck B ficam encostadas na face de vante do bloco que estreita o corredor, antes do escaninho. PROVISORIO: posicoes. */
 export const COLETES: { c: [number, number]; y: number; n: [number, number] }[] = [
-  { c: [-10.5, CLZ + 10.9], y: 13.0, n: [0, -1] }, { c: [-10.5, CLZ - 10.9], y: 13.0, n: [0, 1] },
+  { c: [-10.5, CLZ + 10.9], y: BRF, n: [0, -1] }, { c: [-10.5, CLZ - 10.9], y: BRF, n: [0, 1] },
   { c: [-8.0, -4.2], y: DECK_B, n: [1, 0] }, { c: [-8.0, -BEAM + 4.2], y: DECK_B, n: [1, 0] },
 ]
 /** Canhoes de espuma do helideck: [x, z]. O de proa fica no patamar do terceiro caminho; os de re, nos patamares de acesso. */
@@ -197,8 +217,13 @@ export const inHeli = (x: number, z: number, m = 0) => { const dx = Math.abs(x -
 /** Colunas que sustentam o helideck, do castelo de proa ate a estrutura sob o piso verde (Gilney, 09/12/2026). PROVISORIO:
  *  as posicoes reais NAO FORAM ENCONTRADAS; estas foram escolhidas sob o helideck, fora dos equipamentos do castelo (guinchos,
  *  mordente, escovem, reboque, lanca-retinida), da faixa verde e das escadas do helideck. Diametro 0,6 m: PROVISORIO. */
-export const COLS: [number, number][] = [[12.0, -15.0], [15.5, -13.5], [9.6, -26.5], [16.5, -28.0], [22.5, -28.0], [25.5, -19.0]]
+// quatro colunas H800x300 do helideck, nas fileiras B e A (6,4 e 13,6 m a vante da antepara) com 1 e 2 (5,84 m do eixo): AY-06, 10112-3003 e 3004
+export const COLS: [number, number][] = [[14.4, -15.16], [14.4, -26.84], [21.6, -15.16], [21.6, -26.84]]
 /** Meia-boca do castelo de proa na posicao x (forma aproximada, afilando ate o bico). */
+/** Guincho do cabo de reboque de emergencia (centro) e posicao da buzina ao longo do costado. Em 13/12/2026 o conjunto saiu
+ *  da linha z = -14,8, onde ficam as colunas e a mao francesa do helideck (fileira 2, a 5,84 m do eixo), e foi para a linha
+ *  z = -12,0, 3,2 m mais para bombordo. PROVISORIO, como antes: a posicao real no castelo NAO FOI ENCONTRADA. */
+export const TOWP = { wx: 16.6, wz: -12.0, lx: 22.36 }
 export const bowHalf = (x: number) => (BEAM / 2) * Math.max(0, 1 - ((x - XFB) / BOW_LEN) ** 2)
 /** Espelha z de bombordo para boreste. */
 export const mz = (z: number) => -BEAM - z
@@ -225,7 +250,7 @@ const SIDE: Surf[] = [
   ...NIVEIS.slice(0, -1).map((l): Surf => ({ r: stairR, h: (_x, z) => l.y - drop(z) })),     // um lance por conves, todos descendo para o centro
   { r: [WX0, XFB - 0.3, Z_IN, -0.5], h: 0 },                         // Deck C: conves das baleeiras
   { r: [WX1 - 0.2, PASS.xWide, Z_IN, PASS.zCasing - 0.25], h: DECK_B },          // Deck B: corredor estreito
-  ...[3.3, 6.6].map((y): Surf => ({ r: [WX0, XFB - 0.3, -7.62, LAT_Z - 0.15], h: y })),      // Decks D e E: rota de fuga lateral, ao longo do casario
+  ...[3.3].map((y): Surf => ({ r: [WX0, XFB - 0.3, -7.62, LAT_Z - 0.15], h: y })),      // so o Deck D tem a rota de fuga lateral, ao longo do casario (Gilney, 13/12/2026)
   { r: [PASS.xWide, XFB + 0.6, Z_IN, -0.5], h: DECK_B, holes: [[XFB - 0.35, XFB + 0.35, Z_IN, PASS.doorZ0 + 0.1], [XFB - 0.35, XFB + 0.35, PASS.doorZ1 - 0.1, -0.5]] },   // Deck B: trecho largo e porta estanque
 ]
 // Em ordem de preferencia: escadas e plataformas antes dos conveses.
@@ -236,7 +261,7 @@ const SURFS: Surf[] = [
   ...SIDE.slice(10), ...SIDE.slice(10).map(mirror),
   ...[6.6, 3.3].map((y): Surf => ({ r: [WX0, WX1, mz(Z_IN), Z_IN], h: y, holes })),   // Deck E e Deck D: passadico e passarela
   // NAV DECK: so o patamar de chegada da escada, em cada bordo (nao ha varanda a re do casario)
-  ...((l: Rect): Surf[] => [{ r: l, h: 9.9 }, { r: mrect(l), h: 9.9 }])([ST.x0 + 0.05, WX1 + 0.05, ST.zTop - 0.05, LAT_Z - 0.15]),
+  ...((l: Rect): Surf[] => [{ r: l, h: 9.9 }, { r: mrect(l), h: 9.9 }])([ST.x0 + 0.05, WX1 + 0.05, ST.zTop - 0.05, NAV_Z - 0.15]),
   { r: [WX0, WX1, mz(Z_IN), Z_IN], h: 0, holes },                    // Deck C: passadico e passarela entre os bordos
   { r: [WX0, WX1, mz(-0.45), -0.45], h: DECK_B, holes },             // Deck B: idem, com as areas cobertas das quinas
   { r: [WX0, WX1, mz(-0.5), -0.5], h: DECK_A, holes },               // Deck A: idem, com os recessos
@@ -271,7 +296,10 @@ const SURFS: Surf[] = [
   obl([FWD.xf + 0.1, CLZ + FWD.zc], [-1, 0], 0.9, 0.5, HELI, HELI),
   { r: [FWD.xf + FWD.top, FWD.x1, CLZ + FWD.zs, CLZ + FWD.zl], h: HL },
   { r: [UP.house[1] - 0.1, FWD.x1, CLZ - FWD.hw, CLZ + FWD.hw], h: BRF },
-  { r: [XC - 0.1, XFB + 0.6, UP.navZ0, UP.navZ1], h: NAV, holes: [[UP.house[0] - 0.15, UP.house[1] + 0.15, UP.house[2] - 0.15, UP.house[3] + 0.15]] },   // NAV DECK
+  // passarelas laterais: da borda de vante do conves da sala de briefing ate o pe da rampa de cada acesso ao helideck
+  ...[1, -1].map((s): Surf => ({ r: [UP.house[1] - 0.1, LATW.x1, CLZ + s * LATW.z - LATW.hw, CLZ + s * LATW.z + LATW.hw], h: BRF })),
+  { r: [XC - 0.1, XFB + 0.6, UP.navZ0, UP.navZ1], h: NAV, holes: [[UP.wh[0] - 0.15, UP.wh[1] + 0.15, UP.wh[2] - 0.15, UP.wh[3] + 0.15]] },   // NAV DECK
+  ...((l: Rect): Surf[] => [{ r: l, h: NAV }, { r: mrect(l), h: NAV }])([UP.wing.x0 + 0.15, UP.wing.x1 - 0.15, NAV_Z - 0.3, -0.3]),   // asas do passadico
   { r: [UP.house[0] - 0.1, UP.house[1] + 0.1, UP.house[2] - 0.05, UP.house[3] + 0.05], h: BRF },                    // conves da sala de briefing
   { r: [UP.heli.cx - UP.heli.r, UP.heli.cx + UP.heli.r, CLZ - UP.heli.r, CLZ + UP.heli.r], h: HELI, inside: (x, z) => inHeli(x, z, 0.15) },   // helideck
   { r: [UP.pipe.x0 + 0.5, UP.pipe.x1, CLZ - UP.pipe.hw + 0.5, CLZ + UP.pipe.hw - 0.5], h: PIPE, holes: [[PCUT.x, UP.pipe.x1 + 0.2, CLZ - UP.pipe.hw, PCUT.z]] },   // Pipe Deck, com o recorte de vante-boreste
@@ -338,10 +366,9 @@ const BLOCKS: Block[] = [
   [BOAT_ST.stairX1 + 0.02, BOAT_ST.stairX0, BOAT_ST.z1, BOAT_ST.z1 + 0.16, A - 0.5, A + BOAT_ST.h + 0.3],
   [-80, XS, ZR_IN, 0, DECK_U - 0.5, DECK_U + 0.6],   // costado sob o conves do bote, visto do Upper Deck
   // conveses de cima
-  [UP.lift[0], UP.lift[1], UP.lift[2], UP.lift[3], BRF - 0.5, BRF + 0.6],                   // casa de maquinas do elevador
   [UP.room[0], UP.room[1], UP.room[2], UP.room[3], BRF - 0.5, BRF + 0.6],                   // sala de briefing
-  ...[1, -1].map((s): Block => [UP.st1.x0 + 0.15, UP.st1.x1 - 0.15, CLZ + Math.min(s * (UP.st1.za + 1.8), s * UP.st1.zl), CLZ + Math.max(s * (UP.st1.za + 1.8), s * UP.st1.zl), NAV - 0.5, NAV + 0.4]),   // vao sob as escadas de re
-  [-10.6, -9.8, CLZ - 0.4, CLZ + 0.4, BRF - 0.5, BRF + 0.6],                                // mastro
+  ...[1, -1].map((s): Block => [UP.st1.x0 + 0.15, UP.st1.x1 - 0.15, CLZ + Math.min(s * (UP.st1.za + 1.8), s * (UP.st1.za + 3.0)), CLZ + Math.max(s * (UP.st1.za + 1.8), s * (UP.st1.za + 3.0)), NAV - 0.5, NAV + 0.4]),   // so onde a escada fica a menos de 2,2 m do piso; do meio para o topo e sob o patamar passa-se por baixo
+  // (antes ia ate o fim do patamar e fechava a rota de fuga para vante)   // vao sob as escadas de re
   ...[1, -1].map((s): Block => [-7.1, -6.1, CLZ + s * 8.5 - 0.5, CLZ + s * 8.5 + 0.5, BRF - 0.5, BRF + 0.6]),   // pedestais dos radomes
   // patamares dos canhoes de re: armario, tanque, pedestal do canhao e caixa vermelha e preta
   ...[1, -1].flatMap((sd): Block[] => { const h = HACC(sd); return ([[PAT.cab, 0.3], [PAT.tank, 0.15], [PAT.mon, 0.08], [PAT.case, 0.08]] as [V2, number][]).map(([q, r]) => { const [x, z] = h.at(...q); return [x - r, x + r, z - r, z + r, HL - 0.5, HL + 0.6] }) }),
@@ -354,15 +381,20 @@ const BLOCKS: Block[] = [
     [c.x - 1.2, c.x + 1.2, zc - 1.2, zc + 1.2, PIPE - 0.5, PIPE + c.H - 0.7],          // pedestal
     [c.x - 1.3, c.x + 1.3, zc - 1.3, zc + 1.3, PIPE + c.H - 0.5, PIPE + c.H + 0.6],    // casa de maquinas e cabine
   ] }),
+  [UP.hcrane[0] - 1.0, UP.hcrane[0] + 1.0, UP.hcrane[1] - 1.0, UP.hcrane[1] + 1.0, NAV - 0.5, NAV + 0.6],   // pedestal do guindaste do helideck
+  // colunas do portico de descanso da lanca dos guindastes 1 e 2: uma de cada lado da rota de fuga, 20,3 m a vante do pedestal
+  ...[1, -1].flatMap((s): Block[] => [1, -1].map((k): Block => { const x = UP.crane.x + 20.3, z = CLZ + s * UP.crane.zo + k * 1.0; return [x - 0.12, x + 0.12, z - 0.12, z + 0.12, PIPE - 0.5, PIPE + 0.6] })),
   // castelo de proa
-  ...COLS.map(([x, z]): Block => [x - 0.32, x + 0.32, z - 0.32, z + 0.32, B - 0.5, B + 0.6]),          // colunas do helideck
+  ...COLS.map(([x, z]): Block => [x - 0.45, x + 0.45, z - 0.25, z + 0.25, B - 0.5, B + 0.6]),          // colunas do helideck
   [BOW.wx - 1.5, BOW.wx + 1.5, BOW.wz - 1.55, BOW.wz + 1.0, B - 0.5, B + 0.6],     // guincho de ancora
   [BOW.stopX - 0.7, BOW.stopX + 0.7, BOW.wz - 1.7, BOW.wz + 0.9, B - 0.5, B + 0.6], // mordente
   [BOW.hawseX - 0.8, BOW.hawseX + 0.8, BOW.wz - 0.3, BOW.wz + 1.3, B - 0.5, B + 0.6], // escovem com guarda-corpo
   around(BOW.wheel, 0.12), around(BOW.box, 0.25),
-  around(BOW.wash, 0.18), around([18.7, -16.7], 0.12),
-  [17.2, 18.8, -15.9, -14.3, B - 0.5, B + 0.6],      // guincho do cabo de reboque de emergencia
-  around([21.2, -14.8], 0.36),                        // cabeco do cabo de reboque
+  around(BOW.wash, 0.18), around([TOWP.wx + 0.7, TOWP.wz - 1.9], 0.12),
+  [TOWP.wx - 0.8, TOWP.wx + 0.8, TOWP.wz - 1.1, TOWP.wz + 0.5, B - 0.5, B + 0.6],      // guincho do cabo de reboque de emergencia
+  around([TOWP.wx + 3.2, TOWP.wz], 0.36),             // cabeco do cabo de reboque
+  // maos francesas das colunas de re do helideck: descem da coluna ate o conves, 2,4 m a vante (10112-3004)
+  ...COLS.filter(([x]) => x < 18).map(([x, z]): Block => [x + 0.45, x + 2.6, z - 0.2, z + 0.2, B - 0.5, B + 0.6]),
   [11.2, 14.0, -27.6, -23.4, B - 0.5, B + 0.6],      // guincho de amarracao
   [12.0, 13.4, -4.3, -3.4, B - 0.5, B + 0.6],        // cabecos de bombordo
 ]

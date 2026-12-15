@@ -8,7 +8,7 @@ import { M } from '../sim/state'
 import { WATER_Y } from '../sim/dims'
 import * as THREE from 'three'
 import { Box, Cyl, RailSeg } from './util'
-import { B4_X, MK, bolaB, UP, LAT_Z, XFB, BEAM, BOAT_ST, CARTS, DECK_A, DECK_B, RISE, ST, XAFT, XC, XLANE, XS, ZE, ZR_IN, mz } from '../sim/nav'
+import { B4_X, MK, bolaB, UP, LAT_Z, NAV_Z, XFB, BEAM, BOAT_ST, CARTS, DECK_A, DECK_B, RISE, ST, XAFT, XC, XLANE, XS, ZE, ZR_IN, mz } from '../sim/nav'
 
 // Rota de fuga das baleeiras ate a estacao da balsa (Deck B) e a do bote de resgate (Deck A).
 // Disposicao: gravacoes do tour Matterport do Laguna Star (dez/2026); ver sim/nav.ts. Medidas PROVISORIAS.
@@ -414,12 +414,12 @@ function Corner({ sb }: { sb?: boolean }) {
       {/* NAV DECK: nao ha varanda a re do casario nem ligacao entre os bordos (Gilney, 09/12/2026). A escada do Deck E chega
           a um patamar e dele se passa direto para o NAV DECK */}
       <StairZ yTop={3 * RISE} />
-      {/* patamar de chegada alargado para fora ate a borda do NAV DECK (Gilney, 09/12/2026): cerca de 2,6 m em vez de 0,7 m */}
-      <Slab x0={XLANE} x1={XC} z0={ST.zTop} z1={LAT_Z} y={3 * RISE} />
+      {/* patamar de chegada ate a borda do NAV DECK, que agora e a face do casario (sem varanda): nao sobra piso para fora (Gilney, 13/12/2026) */}
+      <Slab x0={XLANE} x1={XC} z0={ST.zTop} z1={NAV_Z} y={3 * RISE} />
       {/* guarda-corpo do patamar: continua o corrimao de re da escada (mesmo alinhamento, x = ST.x0) e fecha o lado de fora; nada
           fica solto sobre o vao da escada */}
-      <RailSeg a={[ST.x0, ST.zTop]} b={[ST.x0, LAT_Z]} y={3 * RISE} /><RailSeg a={[ST.x0, LAT_Z]} b={[XC, LAT_Z]} y={3 * RISE} />
-      <Lane x0={lx1} x1={XC - 0.15} z0={ST.zTop} z1={LAT_Z - 0.2} y={3 * RISE} />
+      <RailSeg a={[ST.x0, ST.zTop]} b={[ST.x0, NAV_Z]} y={3 * RISE} /><RailSeg a={[ST.x0, NAV_Z]} b={[XC, NAV_Z]} y={3 * RISE} />
+      <Lane x0={lx1} x1={XC - 0.15} z0={ST.zTop} z1={NAV_Z - 0.1} y={3 * RISE} />
       {[RISE, 2 * RISE].map(y => (
         <group key={y}>
           <Walkway y={y} />
@@ -428,8 +428,10 @@ function Corner({ sb }: { sb?: boolean }) {
           <StairZ yTop={y} />
           <Lane x0={lx0} x1={lx1} z0={ZE + 0.3} z1={ZW} y={y} arrows={arrows} dir={-Math.PI / 2} alongZ />
           <Lane x0={lx1} x1={XC - 0.15} z0={ST.zTop} z1={ZW} y={y} />
-          {/* rota de fuga lateral: extensao do piso para fora, seguindo para vante ao longo do casario (so Decks D e E) */}
-          {y < 3 * RISE && <>
+          {/* rota de fuga lateral: extensao do piso para fora, seguindo para vante ao longo do casario (so o Deck D) */}
+          {/* Deck E: sem a varanda lateral (Gilney, 13/12/2026); o guarda-corpo fecha o lado de fora do passadico de re */}
+          {y === 2 * RISE && <RailSeg a={[XS, ZW]} b={[XC, ZW]} y={y} />}
+          {y === RISE && <>
             <Slab x0={XS} x1={XFB} z0={ZW} z1={LAT_Z} y={y} />
             <Lane x0={lx0} x1={XFB - 0.3} z0={ZW} z1={LAT_Z - 0.25} y={y} arrows={[[-12, (ZW + LAT_Z) / 2], [-4, (ZW + LAT_Z) / 2], [4, (ZW + LAT_Z) / 2]]} />
             <RailSeg a={[XS, LAT_Z]} b={[XFB, LAT_Z]} y={y} />

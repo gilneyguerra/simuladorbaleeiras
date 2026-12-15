@@ -7,7 +7,7 @@
 // mais grosso que o furo do cabeco: quando ele topa no cabeco, a ponta fica presa e a manobra termina.
 // PROVISORIO: posicao dos equipamentos no castelo (bombordo, a vante), comprimento do cabo (60 m),
 // velocidade e tempo acelerado. NAO MODELADO: recolhimento final.
-import { BEAM, BOW_LEN, DECK_B, XFB, bowHalf } from './nav'
+import { BEAM, BOW_LEN, DECK_B, TOWP, XFB, bowHalf } from './nav'
 import { WATER_Y } from './dims'
 import { M, setGesture, setGrip } from './state'
 import * as sfx from './sfx'
@@ -16,7 +16,7 @@ import * as sfx from './sfx'
 // correr quase reto. A manete fica na posicao real, ao lado do tambor, no bloco de comando acoplado ao eixo do
 // guincho (correcao de Gilney, 07/12/2026). O executante fica nessa ponta do eixo, do lado de dentro, olhando
 // para vante: tem a mao na manete e ve o cabo no tambor, o cabeco e a buzina.
-const WX = 18.0, WZ = -14.8, LX = 23.95, LZ = -BEAM / 2 + bowHalf(LX), SL = (BEAM * (LX - XFB)) / BOW_LEN ** 2, NL = Math.hypot(SL, 1)
+const WX = TOWP.wx, WZ = TOWP.wz, LX = TOWP.lx, LZ = -BEAM / 2 + bowHalf(LX), SL = (BEAM * (LX - XFB)) / BOW_LEN ** 2, NL = Math.hypot(SL, 1)
 /** n = normal do costado na buzina (para fora), no plano x-z; pivot = eixo da manete; stand = onde fica o executante;
  *  hy = altura do furo do cabeco e da buzina sobre o conves.
  *  len = cabo pago ate o batente topar: leva o soquete ate perto da agua (PROVISORIO, tirado da altura da buzina). */

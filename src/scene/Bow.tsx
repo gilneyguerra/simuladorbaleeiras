@@ -1,6 +1,7 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { modelo } from './modelos'
 import { Box, Cyl, RailSeg } from './util'
 import { Lane } from './Route'
 import { A, STP } from '../sim/anchor'
@@ -20,6 +21,19 @@ const DARK = '#3d4856', IRON = '#5a5f64', RUST = '#6e3d27', YEL = '#f2c20a', WHI
 const ZC = BOW.wz + 0.05           // plano da amarra
 const GY = 1.35, GR = 0.6          // altura do eixo e raio do barbotin
 const PITCH = 0.444                // passo da amarra de 111 mm (4 d)
+/** Elo comum da amarra de 111 mm com malhete, nas medidas do desenho Dai Han SS-1907-01-1 (666 x 399,6 mm; modelo CAD em
+ *  tools/cad/ancora.py). Aqui em malha leve, porque o elo e repetido centenas de vezes: comprimento em x, largura em y. */
+function geoElo(seg = 22, rad = 7) {
+  const d = 0.111, r = (0.3996 - d) / 2, a = (0.666 - 0.3996) / 2, pts: THREE.Vector3[] = []
+  for (let i = 0; i < 8; i++) { const t = -Math.PI / 2 + (Math.PI * i) / 7; pts.push(new THREE.Vector3(a + r * Math.cos(t), r * Math.sin(t), 0)) }
+  for (let i = 0; i < 8; i++) { const t = Math.PI / 2 + (Math.PI * i) / 7; pts.push(new THREE.Vector3(-a + r * Math.cos(t), r * Math.sin(t), 0)) }
+  const anel = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.35), seg, d / 2, rad, true).toNonIndexed()
+  const malhete = new THREE.CylinderGeometry(d * 0.4, d * 0.4, 2 * r, rad).toNonIndexed()
+  for (const g of [anel, malhete]) g.deleteAttribute('uv')
+  const pos = new Float32Array(anel.attributes.position.count * 3 + malhete.attributes.position.count * 3)
+  pos.set(anel.attributes.position.array as Float32Array, 0); pos.set(malhete.attributes.position.array as Float32Array, anel.attributes.position.count * 3)
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.computeVertexNormals(); return g
+}
 
 /** Casco e conves do castelo, em planta afilada ate o bico. */
 function Deck() {
@@ -71,7 +85,7 @@ function chainPath() {
 function Chain() {
   const ref = useRef<THREE.InstancedMesh>(null!)
   const { curve, len, n } = useMemo(() => { const curve = chainPath(), len = curve.getLength(); return { curve, len, n: Math.floor(len / PITCH) } }, [])
-  const geo = useMemo(() => { const g = new THREE.TorusGeometry(0.145, 0.055, 8, 14); g.scale(1.75, 1, 1); return g }, [])
+  const geo = useMemo(() => geoElo(26, 8), [])
   const o = useMemo(() => new THREE.Object3D(), []), p = useMemo(() => new THREE.Vector3(), []), t = useMemo(() => new THREE.Vector3(), [])
   const last = useRef(-1)
   useFrame(() => {
@@ -288,16 +302,15 @@ const ANC = '#474c54'
 /** Ferro estivado: a cruz fica na boca do escovem, por fora; a haste sobe para dentro do casco, inclinada de tau em relacao a
  *  vertical. cx, cy: cruz; rx, ry: anete (dentro do casco); ex, ey: onde a haste atravessa o costado (boca do escovem).
  *  PROVISORIO: inclinacao e diametro do escovem, sem cota. */
-const STOW = (() => { const tau = 0.95, cx = AX + 0.25, cy = B - 2.25, L = 3.15, d = 0.62
+// L: do topo da manilha ao pino da cruz do ferro de 15 t (747 + 3 926 mm, desenho Kum Hwa KHC-15000)
+const STOW = (() => { const tau = 0.95, cx = AX + 0.25, cy = B - 2.25, L = 4.673, d = 0.62
   return { tau, cx, cy, rx: cx - L * Math.sin(tau), ry: cy + L * Math.cos(tau), ex: cx - d * Math.sin(tau), ey: cy + d * Math.cos(tau) } })()
 function Anchor() {
-  const patas = useRef<(THREE.Group | null)[]>([])
   const g = useRef<THREE.Group>(null!), ch = useRef<THREE.InstancedMesh>(null!), dust = useRef<THREE.InstancedMesh>(null!), sulco = useRef<THREE.Mesh>(null!), tags = useRef<THREE.Group>(null!)
-  const geo = useMemo(() => { const t = new THREE.TorusGeometry(0.145, 0.055, 6, 10); t.scale(1.75, 1, 1); return t }, [])
+  const geo = useMemo(() => geoElo(18, 6), [])
   const o = useMemo(() => new THREE.Object3D(), []), N = 300, ND = 26, tHit = useRef(-1), ux = useMemo(() => new THREE.Vector3(1, 0, 0), []), tg = useMemo(() => new THREE.Vector3(), [])
-  // pata do ferro: lamina que afila ate a unha
-  const pata = useMemo(() => { const sh = new THREE.Shape(); sh.moveTo(-0.34, 0); sh.lineTo(-0.42, 0.9); sh.lineTo(-0.2, 1.75); sh.lineTo(0, 2.25); sh.lineTo(0.2, 1.75); sh.lineTo(0.42, 0.9); sh.lineTo(0.34, 0); sh.closePath()
-    const e = new THREE.ExtrudeGeometry(sh, { depth: 0.2, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1 }); e.translate(0, 0, -0.1); e.rotateY(Math.PI / 2); return e }, [])
+  // ferro sem cepo de 15 t, modelo CAD (tools/cad/ancora.py, desenho Kum Hwa KHC-15000): a cruz com as patas gira no pino
+  const anc = useMemo(() => { const m = modelo('ancora'); return { raiz: m.raiz, cab: m.no('CABECA') } }, [])
   // etiquetas das marcas dos quarteis, visiveis nos cortes de camera
   const NT = ORDER + 1
   const tex = useMemo(() => Array.from({ length: NT }, (_, k) => { const n = k + 1, c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d')!
@@ -320,7 +333,7 @@ function Anchor() {
     const st = (() => { const t = Math.max(0, Math.min(1, 1 - A.out / 2.6)); return t * t * (3 - 2 * t) })()
     g.current.position.set(f.ring[0] + (STOW.rx - f.ring[0]) * st, f.ring[1] + (STOW.ry - f.ring[1]) * st, AZ)
     g.current.rotation.z = (f.rot + (f.rot ? 0 : 0.05 * Math.sin(A.out * 0.9))) * (1 - st) + STOW.tau * st
-    patas.current.forEach(q => { if (q) q.rotation.z = 0.6 + (-STOW.tau + 0.12 - 0.6) * st })
+    anc.cab.rotation.y = -(0.6 + (-STOW.tau + 0.12 - 0.6) * st)      // patas abertas 35 graus pendurado; estivado, encostadas no costado
     // elos ao longo da linha, contados a partir do ferro
     let seg = P.length - 1, acc = 0, i = 0
     const frac = (A.out / PITCH) % 1
@@ -354,19 +367,7 @@ function Anchor() {
     <group>
       <instancedMesh ref={ch} args={[geo, undefined, N]} frustumCulled={false}><meshStandardMaterial roughness={0.95} /></instancedMesh>
       <group ref={tags} userData={{ dyn: true }}>{tex.map((t, k) => <sprite key={k} visible={false}><spriteMaterial map={t} depthTest={false} transparent /></sprite>)}</group>
-      {/* ferro sem cepo: anete e manilha, haste afilada, cruz com o pino de articulacao e duas patas com unhas */}
-      <group ref={g} userData={{ dyn: true }}>
-        <mesh position={[0, 0.05, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.26, 0.075, 8, 18]} /><meshStandardMaterial color={ANC} roughness={0.6} metalness={0.3} /></mesh>
-        <Cyl r={0.075} h={0.62} p={[0, -0.24, 0]} rot={[Math.PI / 2, 0, 0]} c={ANC} seg={10} />
-        <Box s={[0.5, 0.36, 0.1]} p={[0, -0.24, 0.26]} c={ANC} /><Box s={[0.5, 0.36, 0.1]} p={[0, -0.24, -0.26]} c={ANC} />
-        <mesh position={[0, -1.72, 0]} rotation={[0, Math.PI / 4, 0]}><cylinderGeometry args={[0.2, 0.32, 2.75, 4]} /><meshStandardMaterial color={ANC} roughness={0.6} metalness={0.3} flatShading /></mesh>
-        <Cyl r={0.4} h={2.5} p={[0, -3.15, 0]} rot={[Math.PI / 2, 0, 0]} c={ANC} seg={14} />
-        <Box s={[0.9, 0.62, 1.2]} p={[0, -3.25, 0]} c={ANC} />
-        <Cyl r={0.11} h={2.72} p={[0, -3.15, 0]} rot={[Math.PI / 2, 0, 0]} c="#565b62" seg={10} />
-        {[-1, 1].map((k, i) => <group key={k} ref={el => { patas.current[i] = el }} position={[0, -3.05, k * 0.92]} rotation={[0, 0, 0.6]}>
-          <mesh geometry={pata}><meshStandardMaterial color={ANC} roughness={0.6} metalness={0.3} flatShading /></mesh>
-          <Box s={[0.34, 0.5, 0.56]} p={[0.2, -0.05, 0]} c={ANC} />
-        </group>)}
+      <group ref={g} userData={{ dyn: true }}><primitive object={anc.raiz} />
       </group>
       <instancedMesh ref={dust} args={[undefined, undefined, ND]} frustumCulled={false}><sphereGeometry args={[0.8, 8, 6]} /><meshBasicMaterial color="#b9a57c" transparent opacity={0.32} depthWrite={false} /></instancedMesh>
       {/* boca do escovem no costado: abertura oval escura, com gola e beico de apoio da cruz do ferro (a haste entra por ela) */}
@@ -391,7 +392,7 @@ function Anchor() {
 function ChainLocker() {
   const L = LOCKER, cx = (L.x0 + L.x1) / 2, cz = (L.z0 + L.z1) / 2, w = L.x1 - L.x0, d = L.z1 - L.z0, h = L.y1 - L.y0
   const pile = useRef<THREE.InstancedMesh>(null!), rise = useRef<THREE.InstancedMesh>(null!)
-  const geo = useMemo(() => { const t = new THREE.TorusGeometry(0.145, 0.055, 6, 10); t.scale(1.75, 1, 1); return t }, [])
+  const geo = useMemo(() => geoElo(18, 6), [])
   const NP = 420, NR = 16
   const o = useMemo(() => new THREE.Object3D(), [])
   const last = useRef(-1)
